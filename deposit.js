@@ -79,7 +79,7 @@ function renderStoneImage(shape, material, strokes) {
   return canvas.toDataURL("image/png");
 }
 
-export async function completeDeposit({ shape, material, strokes }) {
+export async function completeDeposit({ shape, material, strokes, title, publicText }) {
   await ensureAnonymousSession();
 
   let imageData;
@@ -99,9 +99,9 @@ export async function completeDeposit({ shape, material, strokes }) {
       imageType: "image/png",
       imageBase64,
       drawingData: { version: 1, strokes },
-      title: "未命名的石頭",
+      title,
       description: "",
-      publicText: "",
+      publicText,
       galleryVisibility: "public",
     },
   });

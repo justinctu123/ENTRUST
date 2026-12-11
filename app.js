@@ -4,7 +4,7 @@ const STORAGE_KEY = "entrust.deposit.v1";
 const SHAPES = ["smooth", "angular", "flat"];
 const MATERIALS = ["river", "sand", "slate"];
 const COLORS = ["#27383a", "#f5f0e5", "#779b9a", "#a57762"];
-const SCENE_IDS = ["home", "next", "select", "draw", "confirm", "well", "complete"];
+const SCENE_IDS = ["home", "next", "select", "draw", "author", "confirm", "well", "complete"];
 
 const scenes = new Map(
   SCENE_IDS.map((id) => [id, document.getElementById(id)])
@@ -12,6 +12,11 @@ const scenes = new Map(
 const storageNotice = document.getElementById("storage-notice");
 const drawCanvas = document.getElementById("draw-canvas");
 const brushSizeInput = document.getElementById("brush-size");
+const artworkForm = document.getElementById("artwork-form");
+const artworkTitleInput = document.getElementById("artwork-title");
+const artworkPublicTextInput = document.getElementById("artwork-public-text");
+const confirmStoneTitle = document.getElementById("confirm-stone-title");
+const confirmStoneDescription = document.getElementById("confirm-stone-description");
 const well = document.querySelector(".well");
 const castButton = document.querySelector('[data-action="cast-stone"]');
 const canvases = [
@@ -29,6 +34,8 @@ function freshState() {
     finished: false,
     shape: "smooth",
     material: "river",
+    title: "",
+    publicText: "",
     brushColor: COLORS[0],
     brushSize: 8,
     strokes: [],
@@ -50,6 +57,8 @@ function validateState(value) {
     !Number.isFinite(value.brushSize) ||
     value.brushSize < 3 ||
     value.brushSize > 22 ||
+    (value.title !== undefined && (typeof value.title !== "string" || value.title.length > 80)) ||
+    (value.publicText !== undefined && (typeof value.publicText !== "string" || value.publicText.length > 500)) ||
     !Array.isArray(value.strokes)
   ) {
     return false;
@@ -102,6 +111,8 @@ function loadState() {
 }
 
 let state = loadState();
+artworkTitleInput.value = state.title;
+artworkPublicTextInput.value = state.publicText;
 let activeStroke = null;
 let castTimer = null;
 let isSubmittingDeposit = false;
@@ -252,8 +263,9 @@ window.addEventListener("resize", redrawAllCanvases);
 
 function canOpenScene(id) {
   if (["home", "next", "select"].includes(id)) return true;
-  if (["draw", "confirm"].includes(id)) return state.started;
-  if (id === "well") return state.started && state.confirmed;
+  if (["draw", "author"].includes(id)) return state.started;
+  if (id === "confirm") return state.started && Boolean(state.title.trim());
+  if (id === "well") return state.started && state.confirmed && Boolean(state.title.trim());
   if (id === "complete") return state.started && state.confirmed && state.finished;
   return false;
 }
@@ -276,6 +288,11 @@ function renderScene(id, { replace = false, focus = true } = {}) {
     scene.setAttribute("aria-hidden", String(!active));
   }
 
+  if (id === "confirm") {
+    confirmStoneTitle.textContent = state.title;
+    confirmStoneDescription.textContent = state.publicText || "（沒有填寫作品說明）";
+  }
+
   const title = scenes.get(id).querySelector("h1, h2");
   if (title && focus) title.focus({ preventScroll: true });
 
@@ -284,6 +301,7 @@ function renderScene(id, { replace = false, focus = true } = {}) {
     next: "慢一點也沒關係｜寄物 ENTRUST",
     select: "選擇石頭｜寄物 ENTRUST",
     draw: "描繪石頭｜寄物 ENTRUST",
+    author: "作品資訊｜寄物 ENTRUST",
     confirm: "確認寄託｜寄物 ENTRUST",
     well: "投入水井｜寄物 ENTRUST",
     complete: "寄託完成｜寄物 ENTRUST",
@@ -318,6 +336,9 @@ function resetFlow() {
   well.classList.remove("is-casting");
   castButton.disabled = false;
   updateStoneAppearance();
+  artworkForm.reset();
+  confirmStoneTitle.textContent = "";
+  confirmStoneDescription.textContent = "";
 }
 
 document.addEventListener("click", (event) => {
@@ -379,8 +400,14 @@ document.addEventListener("click", (event) => {
       persistState();
       navigate("draw");
       break;
+    case "go-to-author":
+      navigate("author");
+      break;
     case "back-to-selection":
       navigate("select");
+      break;
+    case "back-to-drawing":
+      navigate("draw");
       break;
     case "undo-stroke":
       state.strokes.pop();
@@ -392,14 +419,8 @@ document.addEventListener("click", (event) => {
       persistState();
       redrawAllCanvases();
       break;
-    case "review-stone":
-      state.confirmed = false;
-      state.finished = false;
-      persistState();
-      navigate("confirm");
-      break;
-    case "back-to-drawing":
-      navigate("draw");
+    case "back-to-author":
+      navigate("author");
       break;
     case "confirm-stone":
       state.confirmed = true;
@@ -420,6 +441,8 @@ document.addEventListener("click", (event) => {
             shape: state.shape,
             material: state.material,
             strokes: state.strokes,
+            title: state.title,
+            publicText: state.publicText,
           });
           state.finished = true;
           state.stoneId = stone.id;
@@ -452,6 +475,37 @@ document.addEventListener("click", (event) => {
     default:
       break;
   }
+});
+
+artworkTitleInput.addEventListener("input", () => {
+  state.title = artworkTitleInput.value;
+  artworkTitleInput.setCustomValidity("");
+  persistState();
+});
+
+artworkPublicTextInput.addEventListener("input", () => {
+  state.publicText = artworkPublicTextInput.value;
+  persistState();
+});
+
+artworkForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const title = artworkTitleInput.value.trim();
+  artworkTitleInput.setCustomValidity(title ? "" : "請輸入作品名稱。");
+  if (!artworkForm.reportValidity()) {
+    artworkTitleInput.setCustomValidity("");
+    return;
+  }
+  artworkTitleInput.setCustomValidity("");
+
+  state.title = title;
+  state.publicText = artworkPublicTextInput.value.trim();
+  state.confirmed = false;
+  state.finished = false;
+  artworkTitleInput.value = state.title;
+  artworkPublicTextInput.value = state.publicText;
+  persistState();
+  navigate("confirm");
 });
 
 brushSizeInput.addEventListener("input", () => {

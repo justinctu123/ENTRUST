@@ -161,27 +161,60 @@
 
           <nav class="flow-actions" aria-label="繪製流程">
             <button class="text-button" type="button" data-action="back-to-selection">返回選石</button>
-            <button class="begin-button" type="button" data-action="review-stone">
-              <span>確認這顆石頭</span><span class="button-arrow" aria-hidden="true">↗</span>
+            <button class="begin-button" type="button" data-action="go-to-author">
+              <span>下一步：作品資訊</span><span class="button-arrow" aria-hidden="true">↗</span>
             </button>
           </nav>
+        </div>
+      </section>
+
+      <section class="scene flow-scene" id="author" aria-labelledby="author-title" aria-hidden="true">
+        <div class="flow-page">
+          <header class="flow-heading">
+            <p class="eyebrow"><span></span> 03 / 命名與說明</p>
+            <h2 id="author-title" tabindex="-1">為這顆石頭留下名字</h2>
+            <p>寫下作品名稱與想分享的心意。</p>
+          </header>
+          <form class="artwork-form" id="artwork-form">
+            <label class="artwork-field" for="artwork-title">
+              <span>作品名稱 <span class="artwork-required">必填</span></span>
+              <input id="artwork-title" name="title" type="text" maxlength="80" autocomplete="off" required>
+            </label>
+            <label class="artwork-field" for="artwork-public-text">
+              <span>作品說明 <span class="artwork-optional">選填</span></span>
+              <textarea id="artwork-public-text" name="public_text" rows="5" maxlength="500"></textarea>
+            </label>
+            <p class="artwork-visibility-note" id="artwork-visibility-note">
+              作品名稱與說明會公開顯示於收藏館，請勿填寫不希望公開的個人資訊。
+            </p>
+            <nav class="flow-actions" aria-label="作品資訊流程">
+              <button class="text-button" type="button" data-action="back-to-drawing">返回繪圖</button>
+              <button class="begin-button" type="submit">
+                <span>確認作品資訊</span><span class="button-arrow" aria-hidden="true">↗</span>
+              </button>
+            </nav>
+          </form>
         </div>
       </section>
 
       <section class="scene flow-scene" id="confirm" aria-labelledby="confirm-title" aria-hidden="true">
         <div class="flow-page flow-page--centered">
           <header class="flow-heading">
-            <p class="eyebrow"><span></span> 03 / 確認</p>
+            <p class="eyebrow"><span></span> 04 / 確認</p>
             <h2 id="confirm-title" tabindex="-1">這就是你想寄託的模樣嗎？</h2>
-            <p>如果還想調整，可以回去繼續描繪。</p>
+            <p>如果還想調整，可以返回修改作品資訊或繪圖。</p>
           </header>
           <div class="drawing-stage drawing-stage--confirm">
             <div class="drawing-stone drawing-stone--confirm" data-shape="smooth" data-material="river">
               <canvas id="confirm-canvas" aria-label="已完成的石頭預覽"></canvas>
             </div>
           </div>
+          <div class="confirm-artwork-info">
+            <h3 id="confirm-stone-title"></h3>
+            <p id="confirm-stone-description"></p>
+          </div>
           <nav class="flow-actions flow-actions--center" aria-label="確認流程">
-            <button class="text-button" type="button" data-action="back-to-drawing">回去修改</button>
+            <button class="text-button" type="button" data-action="back-to-author">返回作品資訊</button>
             <button class="begin-button" type="button" data-action="confirm-stone">
               <span>準備投入水井</span><span class="button-arrow" aria-hidden="true">↗</span>
             </button>
@@ -191,7 +224,7 @@
 
       <section class="scene flow-scene" id="well" aria-labelledby="well-title" aria-hidden="true">
         <div class="well-page">
-          <p class="eyebrow"><span></span> 04 / 放下</p>
+          <p class="eyebrow"><span></span> 05 / 放下</p>
           <h2 id="well-title" tabindex="-1">把它交給水。</h2>
           <p class="well-copy">準備好了，就讓石頭落入水井。</p>
           <p class="well-copy">寄託完成後，石頭會公開顯示於收藏館。</p>
@@ -211,7 +244,7 @@
 
       <section class="scene flow-scene" id="complete" aria-labelledby="complete-title" aria-hidden="true">
         <div class="flow-page flow-page--centered completion-page">
-          <p class="eyebrow"><span></span> 05 / 寄託完成</p>
+          <p class="eyebrow"><span></span> 06 / 寄託完成</p>
           <h2 id="complete-title" tabindex="-1">謝謝你，將心意交給水。</h2>
           <p class="completion-copy">願它在安靜的地方，慢慢找到自己的答案。</p>
           <div class="completion-stone drawing-stone" data-shape="smooth" data-material="river" aria-hidden="true">
