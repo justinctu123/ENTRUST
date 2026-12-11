@@ -425,7 +425,7 @@ document.addEventListener("click", (event) => {
           state.stoneId = stone.id;
           persistState();
           document.querySelector(".local-note").textContent =
-            "石頭已保存至 ENTRUST 雲端，目前以隱藏狀態保存，不會出現在公開收藏館。";
+            "石頭已保存至 ENTRUST 雲端，並公開於收藏館。";
           navigate("complete");
         } catch (error) {
           console.error("Could not complete the cloud deposit.", error);

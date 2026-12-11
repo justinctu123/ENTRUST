@@ -332,12 +332,12 @@ h1 {
 }
 
 .scene--next {
-  min-height: min(760px, calc(100svh - 154px));
+  min-height: max(610px, min(760px, calc(100svh - 154px)));
 }
 
 .next-card {
   position: absolute;
-  top: 22%;
+  top: clamp(32px, 8vh, 90px);
   left: 18%;
   z-index: 1;
 }
