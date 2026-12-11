@@ -33,6 +33,10 @@ const previewImage = document.getElementById("admin-preview-image");
 const saveButton = document.getElementById("admin-save-button");
 const saveStatus = document.getElementById("admin-save-status");
 const deleteButton = document.getElementById("admin-delete-button");
+const openCommentsButton = document.getElementById("admin-open-comments");
+const backToStoneButton = document.getElementById("admin-back-to-stone");
+const stoneCommentsPanel = document.getElementById("admin-stone-comments");
+const commentsStoneTitle = document.getElementById("admin-comments-stone-title");
 const commentSettingsForm = document.getElementById("comment-settings-form");
 const commentSettingsSaveButton = document.getElementById("comment-settings-save");
 const commentSettingsStatus = document.getElementById("comment-settings-status");
@@ -59,8 +63,7 @@ let deletionInProgress = false;
 let commentFilterTerms = [];
 let commentAliases = [];
 let adminComments = [];
-let adminCommentStoneTitles = new Map();
-let adminCommentLoadWarning = "";
+let commentsRequestId = 0;
 
 function setLoginMessage(message) {
   loginStatus.textContent = message;
@@ -132,6 +135,7 @@ async function signOut() {
 
   stones = [];
   selectedStoneId = null;
+  commentsRequestId += 1;
   selectedStoneIds.clear();
   signOutStatus.textContent = "";
   showLogin();
@@ -285,9 +289,16 @@ function selectStone(stoneId) {
   const stone = stones.find((item) => item.id === stoneId);
   if (!stone) return;
 
+  if (selectedStoneId === stone.id) {
+    stoneCommentsPanel.hidden = true;
+    editorForm.hidden = false;
+    return;
+  }
+  commentsRequestId += 1;
   selectedStoneId = stone.id;
   editorEmpty.hidden = true;
   editorForm.hidden = false;
+  stoneCommentsPanel.hidden = true;
   editorForm.elements.title.value = stone.title;
   editorForm.elements.description.value = stone.description || "";
   editorForm.elements.public_text.value = stone.public_text || "";
@@ -328,6 +339,8 @@ async function loadStones() {
   selectedStoneIds.clear();
   bulkDeleteStatus.textContent = "";
   editorForm.hidden = true;
+  stoneCommentsPanel.hidden = true;
+  commentsRequestId += 1;
   editorEmpty.hidden = false;
   renderList();
 }
@@ -533,7 +546,10 @@ async function addDictionaryEntry({ form, table, column, maximumLength, statusEl
 }
 
 async function loadAdminComments() {
-  adminCommentLoadWarning = "";
+  const stoneId = selectedStoneId;
+  if (!stoneId) return;
+  const requestId = ++commentsRequestId;
+  adminComments = [];
   adminCommentsStatus.textContent = "正在讀取留言……";
   adminCommentsList.replaceChildren();
 
@@ -543,13 +559,16 @@ async function loadAdminComments() {
     ({ data, error } = await supabase
       .from("comments")
       .select("id, stone_id, author_name, body, moderation_status, created_at")
+      .eq("stone_id", stoneId)
       .order("created_at", { ascending: false })
       .limit(200));
   } catch (requestError) {
+    if (requestId !== commentsRequestId) return;
     console.error("Could not request creator comments.", requestError);
     adminCommentsStatus.textContent = "無法連線讀取留言，請稍後再試。";
     return;
   }
+  if (requestId !== commentsRequestId) return;
   if (error) {
     console.error("Could not load creator comments.", error);
     adminCommentsStatus.textContent = "無法讀取留言，請確認帳號權限與資料庫設定。";
@@ -557,29 +576,6 @@ async function loadAdminComments() {
   }
 
   adminComments = data || [];
-  const stoneIds = [...new Set(adminComments.map((comment) => comment.stone_id))];
-  adminCommentStoneTitles = new Map();
-  if (stoneIds.length) {
-    let stoneRows;
-    let stonesError;
-    try {
-      ({ data: stoneRows, error: stonesError } = await supabase
-        .from("stones")
-        .select("id, title")
-        .in("id", stoneIds));
-    } catch (requestError) {
-      console.error("Could not request titles for creator comments.", requestError);
-      adminCommentLoadWarning = "石頭名稱無法連線讀取。";
-      renderAdminComments();
-      return;
-    }
-    if (stonesError) {
-      console.error("Could not load titles for creator comments.", stonesError);
-      adminCommentLoadWarning = "無法讀取石頭名稱。";
-    } else {
-      adminCommentStoneTitles = new Map((stoneRows || []).map((stone) => [stone.id, stone.title]));
-    }
-  }
   renderAdminComments();
 }
 
@@ -591,15 +587,12 @@ function renderAdminComments() {
   const statusLabels = { approved: "公開", hidden: "已隱藏", pending: "待處理" };
 
   if (!adminComments.length) {
-    adminCommentsStatus.textContent = adminCommentLoadWarning || "目前沒有留言。";
+    adminCommentsStatus.textContent = "這顆石頭目前沒有留言。";
     adminCommentsList.replaceChildren();
     return;
   }
   if (!visibleComments.length) {
-    adminCommentsStatus.textContent = [
-      adminCommentLoadWarning,
-      "沒有符合狀態的留言。",
-    ].filter(Boolean).join(" ");
+    adminCommentsStatus.textContent = "沒有符合狀態的留言。";
     adminCommentsList.replaceChildren();
     return;
   }
@@ -607,14 +600,13 @@ function renderAdminComments() {
   const countMessage = adminComments.length === 200
     ? "顯示最近 200 則留言。"
     : `共 ${adminComments.length} 則留言。`;
-  adminCommentsStatus.textContent = [adminCommentLoadWarning, countMessage].filter(Boolean).join(" ");
+  adminCommentsStatus.textContent = countMessage;
   const rows = visibleComments.map((comment) => {
     const row = document.createElement("article");
     row.className = "admin-comment-item";
 
     const header = document.createElement("header");
-    const stoneTitle = adminCommentStoneTitles.get(comment.stone_id) || "石頭";
-    const metadata = `${stoneTitle} ・ ${statusLabels[comment.moderation_status] || comment.moderation_status} ・ ${new Date(comment.created_at).toLocaleString("zh-Hant")}`;
+    const metadata = `${statusLabels[comment.moderation_status] || comment.moderation_status} ・ ${new Date(comment.created_at).toLocaleString("zh-Hant")}`;
     header.append(
       adminTextElement("span", "", comment.author_name),
       adminTextElement("span", "", metadata),
@@ -660,19 +652,19 @@ async function updateCommentVisibility(comment, moderationStatus) {
       .maybeSingle());
   } catch (requestError) {
     console.error("Could not request comment visibility update.", requestError);
+    if (selectedStoneId !== comment.stone_id) return;
     adminCommentsStatus.textContent = "無法連線更新留言狀態，請稍後再試。";
     return;
   }
   if (error || !data) {
     console.error("Could not update comment visibility.", error);
+    if (selectedStoneId !== comment.stone_id) return;
     adminCommentsStatus.textContent = "留言狀態更新失敗，請確認權限後重試。";
     return;
   }
 
-  adminComments = adminComments.map((item) =>
-    item.id === comment.id ? { ...item, moderation_status: data.moderation_status } : item
-  );
-  renderAdminComments();
+  if (selectedStoneId !== comment.stone_id) return;
+  if (!stoneCommentsPanel.hidden) await loadAdminComments();
 }
 
 async function deleteAdminComment(comment) {
@@ -688,22 +680,39 @@ async function deleteAdminComment(comment) {
       .maybeSingle());
   } catch (requestError) {
     console.error("Could not request comment deletion.", requestError);
+    if (selectedStoneId !== comment.stone_id) return;
     adminCommentsStatus.textContent = "無法連線刪除留言，請稍後再試。";
     return;
   }
   if (error || !data) {
     console.error("Could not delete creator comment.", error);
+    if (selectedStoneId !== comment.stone_id) return;
     adminCommentsStatus.textContent = "留言刪除失敗，請確認權限後重試。";
     return;
   }
 
-  adminComments = adminComments.filter((item) => item.id !== comment.id);
-  renderAdminComments();
+  if (selectedStoneId !== comment.stone_id) return;
+  if (!stoneCommentsPanel.hidden) await loadAdminComments();
 }
 
 async function loadCommentTools() {
-  await Promise.all([loadCommentSettings(), loadCommentDictionaries(), loadAdminComments()]);
+  await Promise.all([loadCommentSettings(), loadCommentDictionaries()]);
 }
+
+openCommentsButton.addEventListener("click", () => {
+  const stone = stones.find((item) => item.id === selectedStoneId);
+  if (!stone) return;
+  commentsStoneTitle.textContent = stone.title;
+  commentAdminStatusFilter.value = "";
+  editorForm.hidden = true;
+  stoneCommentsPanel.hidden = false;
+  loadAdminComments();
+});
+
+backToStoneButton.addEventListener("click", () => {
+  stoneCommentsPanel.hidden = true;
+  editorForm.hidden = false;
+});
 
 commentSettingsForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -783,8 +792,10 @@ commentAdminStatusFilter.addEventListener("change", renderAdminComments);
 
 function clearEditor() {
   selectedStoneId = null;
+  commentsRequestId += 1;
   editorForm.reset();
   editorForm.hidden = true;
+  stoneCommentsPanel.hidden = true;
   editorEmpty.hidden = false;
   document.getElementById("stone-editor-heading").textContent = "選擇一顆石頭";
   previewImage.removeAttribute("src");

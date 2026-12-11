@@ -156,6 +156,7 @@
                 </div>
                 <span class="admin-id" id="admin-stone-id"></span>
               </div>
+              <button class="text-button admin-comment-switch" id="admin-open-comments" type="button">管理這顆石頭的留言 →</button>
               <label>
                 <span>石頭名稱</span>
                 <input name="title" type="text" maxlength="80" required>
@@ -196,6 +197,27 @@
                 <button class="admin-delete-button" id="admin-delete-button" type="button">永久刪除這顆石頭</button>
               </div>
             </form>
+            <section class="admin-comment-moderation" id="admin-stone-comments" aria-labelledby="admin-comments-title" hidden>
+              <button class="text-button admin-comment-switch" id="admin-back-to-stone" type="button">← 返回石頭資料</button>
+              <div class="admin-editor-heading">
+                <div>
+                  <p class="eyebrow"><span></span> 收藏館互動</p>
+                  <h2 id="admin-comments-title">留言管理</h2>
+                  <p class="admin-stone-meta" id="admin-comments-stone-title"></p>
+                </div>
+              </div>
+              <label>
+                <span class="visually-hidden">依留言狀態篩選</span>
+                <select id="comment-admin-status-filter">
+                  <option value="">全部狀態</option>
+                  <option value="approved">公開</option>
+                  <option value="hidden">已隱藏</option>
+                  <option value="pending">待處理</option>
+                </select>
+              </label>
+              <p id="admin-comments-status" class="admin-community-status" role="status" aria-live="polite"></p>
+              <div id="admin-comments-list" class="admin-comments-list"></div>
+            </section>
           </section>
         </div>
 
@@ -264,23 +286,6 @@
               </section>
             </div>
           </div>
-
-          <section class="admin-comment-moderation" aria-labelledby="admin-comments-title">
-            <header>
-              <h3 id="admin-comments-title">留言管理</h3>
-              <label>
-                <span class="visually-hidden">依留言狀態篩選</span>
-                <select id="comment-admin-status-filter">
-                  <option value="">全部狀態</option>
-                  <option value="approved">公開</option>
-                  <option value="hidden">已隱藏</option>
-                  <option value="pending">待處理</option>
-                </select>
-              </label>
-            </header>
-            <p id="admin-comments-status" class="admin-community-status" role="status" aria-live="polite"></p>
-            <div id="admin-comments-list" class="admin-comments-list"></div>
-          </section>
         </section>
       </section>
 

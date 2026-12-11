@@ -116,6 +116,7 @@
 .admin-dashboard[hidden],
 .admin-editor-form[hidden],
 .admin-editor-empty[hidden],
+.admin-comment-moderation[hidden],
 .admin-login-panel[hidden] {
   display: none;
 }
@@ -194,8 +195,7 @@
 }
 
 .admin-comment-settings-form,
-.admin-dictionary-card,
-.admin-comment-moderation {
+.admin-dictionary-card {
   min-width: 0;
   padding: 18px;
   border: 1px solid rgb(255 255 255 / 70%);
@@ -209,8 +209,7 @@
 }
 
 .admin-comment-settings-form h3,
-.admin-dictionary-card h3,
-.admin-comment-moderation h3 {
+.admin-dictionary-card h3 {
   margin: 0;
   font-size: 14px;
   font-weight: 400;
@@ -220,7 +219,7 @@
 .admin-comment-settings-form label,
 .admin-dictionary-add label,
 .admin-dictionary-entry label,
-.admin-comment-moderation header label {
+.admin-comment-moderation > label {
   display: grid;
   min-width: 0;
   gap: 7px;
@@ -327,19 +326,17 @@
 }
 
 .admin-comment-moderation {
-  margin-top: 16px;
-  padding-top: 18px;
-}
-
-.admin-comment-moderation > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  align-content: start;
+  gap: 15px;
 }
 
 .admin-comment-moderation select {
-  min-width: 130px;
+  max-width: 200px;
+}
+
+.admin-comment-switch {
+  justify-self: start;
 }
 
 .admin-comments-list {
@@ -787,8 +784,7 @@
   .admin-editor-panel,
   .admin-comment-workspace,
   .admin-comment-settings-form,
-  .admin-dictionary-card,
-  .admin-comment-moderation {
+  .admin-dictionary-card {
     padding: 14px;
     border-radius: 16px;
   }
