@@ -1,4 +1,5 @@
 import { ensureAnonymousSession, supabase } from "./supabaseClient.js";
+import { drawCrayonStroke } from "./drawing/brush.js";
 
 const STONE_SHAPES = {
   smooth: [[8, 31], [18, 13], [40, 4], [63, 10], [83, 21], [94, 43], [89, 68], [73, 87], [49, 96], [27, 88], [10, 70], [3, 50]],
@@ -52,27 +53,7 @@ function renderStoneImage(shape, material, strokes) {
   context.fillRect(0, 0, width, height);
 
   for (const stroke of strokes) {
-    const lineWidth = stroke.width * Math.min(width, height);
-    context.strokeStyle = stroke.color;
-    context.fillStyle = stroke.color;
-    context.lineWidth = lineWidth;
-    context.lineCap = "round";
-    context.lineJoin = "round";
-
-    const first = stroke.points[0];
-    if (stroke.points.length === 1) {
-      context.beginPath();
-      context.arc(first.x * width, first.y * height, lineWidth / 2, 0, Math.PI * 2);
-      context.fill();
-      continue;
-    }
-
-    context.beginPath();
-    context.moveTo(first.x * width, first.y * height);
-    for (const point of stroke.points.slice(1)) {
-      context.lineTo(point.x * width, point.y * height);
-    }
-    context.stroke();
+    drawCrayonStroke(context, stroke, width, height);
   }
   context.restore();
 

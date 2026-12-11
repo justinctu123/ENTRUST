@@ -1,4 +1,5 @@
 import { completeDeposit } from "./deposit.js";
+import { drawCrayonStroke } from "./drawing/brush.js";
 
 const STORAGE_KEY = "entrust.deposit.v1";
 const SHAPES = ["smooth", "angular", "flat"];
@@ -114,6 +115,10 @@ let state = loadState();
 artworkTitleInput.value = state.title;
 artworkPublicTextInput.value = state.publicText;
 let activeStroke = null;
+let activeStrokeRenderedPoint = null;
+let activeBrushState = null;
+let pendingStrokePoints = [];
+let strokeFrameId = 0;
 let castTimer = null;
 let isSubmittingDeposit = false;
 
@@ -165,30 +170,6 @@ function updateStoneAppearance() {
   brushSizeInput.value = String(state.brushSize);
 }
 
-function drawStroke(context, stroke, width, height) {
-  const lineWidth = stroke.width * Math.min(width, height);
-  context.strokeStyle = stroke.color;
-  context.fillStyle = stroke.color;
-  context.lineWidth = lineWidth;
-  context.lineCap = "round";
-  context.lineJoin = "round";
-
-  const first = stroke.points[0];
-  if (stroke.points.length === 1) {
-    context.beginPath();
-    context.arc(first.x * width, first.y * height, lineWidth / 2, 0, Math.PI * 2);
-    context.fill();
-    return;
-  }
-
-  context.beginPath();
-  context.moveTo(first.x * width, first.y * height);
-  for (const point of stroke.points.slice(1)) {
-    context.lineTo(point.x * width, point.y * height);
-  }
-  context.stroke();
-}
-
 function redrawCanvas(canvas) {
   if (!canvas) return;
   const bounds = canvas.getBoundingClientRect();
@@ -211,15 +192,61 @@ function redrawCanvas(canvas) {
   context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   context.clearRect(0, 0, bounds.width, bounds.height);
   for (const stroke of state.strokes) {
-    drawStroke(context, stroke, bounds.width, bounds.height);
+    drawCrayonStroke(context, stroke, bounds.width, bounds.height);
   }
   if (canvas === drawCanvas && activeStroke) {
-    drawStroke(context, activeStroke, bounds.width, bounds.height);
+    drawCrayonStroke(context, activeStroke, bounds.width, bounds.height);
   }
 }
 
 function redrawAllCanvases() {
   for (const canvas of canvases) redrawCanvas(canvas);
+}
+
+function drawActiveStrokeSegment(points) {
+  const bounds = drawCanvas.getBoundingClientRect();
+  if (!bounds.width || !bounds.height) return;
+
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  const pixelWidth = Math.round(bounds.width * pixelRatio);
+  const pixelHeight = Math.round(bounds.height * pixelRatio);
+  if (drawCanvas.width !== pixelWidth || drawCanvas.height !== pixelHeight) {
+    redrawCanvas(drawCanvas);
+    activeBrushState = { hasSegment: true };
+    return;
+  }
+
+  const context = drawCanvas.getContext("2d");
+  if (!context) {
+    showStorageNotice("此瀏覽器無法啟用繪圖畫布，請改用較新的瀏覽器。");
+    return;
+  }
+
+  context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  drawCrayonStroke(
+    context,
+    { ...activeStroke, points },
+    bounds.width,
+    bounds.height,
+    activeBrushState,
+    { joinStart: activeBrushState.hasSegment },
+  );
+  activeBrushState.hasSegment = true;
+}
+
+function flushPendingStrokePoints() {
+  strokeFrameId = 0;
+  if (!activeStroke || !pendingStrokePoints.length) return;
+
+  const points = [activeStrokeRenderedPoint, ...pendingStrokePoints];
+  drawActiveStrokeSegment(points);
+  activeStrokeRenderedPoint = pendingStrokePoints.at(-1);
+  pendingStrokePoints = [];
+}
+
+function scheduleStrokeFrame() {
+  if (strokeFrameId) return;
+  strokeFrameId = requestAnimationFrame(flushPendingStrokePoints);
 }
 
 function getPoint(event, canvas) {
@@ -240,26 +267,52 @@ drawCanvas.addEventListener("pointerdown", (event) => {
     width: state.brushSize / Math.min(bounds.width, bounds.height),
     points: [getPoint(event, drawCanvas)],
   };
+  activeStrokeRenderedPoint = activeStroke.points[0];
+  activeBrushState = {};
+  pendingStrokePoints = [];
   redrawCanvas(drawCanvas);
 });
 
 drawCanvas.addEventListener("pointermove", (event) => {
   if (!activeStroke) return;
-  activeStroke.points.push(getPoint(event, drawCanvas));
-  redrawCanvas(drawCanvas);
+  const coalescedEvents = event.getCoalescedEvents?.();
+  const events = coalescedEvents?.length ? coalescedEvents : [event];
+  for (const pointerEvent of events) {
+    const point = getPoint(pointerEvent, drawCanvas);
+    const previous = activeStroke.points.at(-1);
+    if (point.x === previous.x && point.y === previous.y) continue;
+    activeStroke.points.push(point);
+    pendingStrokePoints.push(point);
+  }
+  if (pendingStrokePoints.length) scheduleStrokeFrame();
 });
 
 function finishStroke() {
   if (!activeStroke) return;
+  if (strokeFrameId) cancelAnimationFrame(strokeFrameId);
+  flushPendingStrokePoints();
   state.strokes.push(activeStroke);
   activeStroke = null;
+  activeStrokeRenderedPoint = null;
+  activeBrushState = null;
+  pendingStrokePoints = [];
   persistState();
+}
+
+function handleCanvasResize() {
   redrawAllCanvases();
+  if (!activeStroke) return;
+
+  if (strokeFrameId) cancelAnimationFrame(strokeFrameId);
+  strokeFrameId = 0;
+  activeStrokeRenderedPoint = activeStroke.points.at(-1);
+  activeBrushState = { hasSegment: true };
+  pendingStrokePoints = [];
 }
 
 drawCanvas.addEventListener("pointerup", finishStroke);
 drawCanvas.addEventListener("pointercancel", finishStroke);
-window.addEventListener("resize", redrawAllCanvases);
+window.addEventListener("resize", handleCanvasResize);
 
 function canOpenScene(id) {
   if (["home", "next", "select"].includes(id)) return true;

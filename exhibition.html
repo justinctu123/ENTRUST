@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#c7d9d8">
+    <meta name="description" content="ENTRUST 展場水面，讓每一份寄託安靜漂浮。">
+    <title>水面｜寄物 ENTRUST</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/exhibition.css">
+    <script type="module" src="/exhibition.js"></script>
+  </head>
+  <body class="exhibition-body">
+    <div class="water" aria-hidden="true">
+      <span class="water__glow"></span>
+      <span class="water__ripple water__ripple--one"></span>
+      <span class="water__ripple water__ripple--two"></span>
+    </div>
+
+    <main class="exhibition-shell">
+      <header class="exhibition-masthead">
+        <a class="wordmark" href="/index.html" aria-label="回到寄物首頁">寄物<span>ENTRUST</span></a>
+        <p>每一份心意，都在水面停留。</p>
+        <nav class="exhibition-header-links" aria-label="頁面導覽">
+          <a class="exhibition-page-link" href="/gallery.html">石頭收藏館</a>
+        </nav>
+      </header>
+
+      <canvas class="water-effects-canvas" id="water-effects-canvas" aria-hidden="true"></canvas>
+      <section class="exhibition-field" id="stone-field" aria-label="漂浮在水面上的寄託"></section>
+
+      <p class="exhibition-status" id="exhibition-status" role="status" aria-live="polite">
+        正在聆聽水面的回聲……
+      </p>
+
+      <footer class="exhibition-footer">
+        <span>ENTRUST</span>
+        <span>把無法掌握的，暫時交給石頭。</span>
+      </footer>
+    </main>
+
+    <dialog class="exhibition-dialog" id="stone-dialog" aria-labelledby="stone-dialog-title">
+      <button class="exhibition-dialog-close" id="stone-dialog-close" type="button">關閉</button>
+      <div class="exhibition-dialog-visual" id="stone-dialog-visual">
+        <img id="stone-dialog-image" alt="">
+      </div>
+      <div class="exhibition-dialog-copy">
+        <p class="eyebrow"><span></span> 一份停留在水面的心意</p>
+        <h2 id="stone-dialog-title"></h2>
+        <p class="exhibition-dialog-meta" id="stone-dialog-meta"></p>
+        <p class="exhibition-dialog-text" id="stone-dialog-text"></p>
+      </div>
+    </dialog>
+  </body>
+</html>
