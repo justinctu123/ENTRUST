@@ -369,6 +369,12 @@
   white-space: pre-wrap;
 }
 
+.exhibition-comment-link {
+  display: inline-flex;
+  margin-top: 20px;
+  text-decoration: none;
+}
+
 @media (max-width: 640px) {
   .exhibition-shell::before {
     inset: 72px 0 48px;

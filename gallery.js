@@ -2,6 +2,7 @@ import { supabase } from "./supabaseClient.js";
 import { countCharacters, findBlockedTerm } from "./supabase/functions/_shared/comment-rules.ts";
 
 const PAGE_SIZE = 24;
+const STONE_COLUMNS = "id, shape_key, material_key, title, public_text, tags, completed_at";
 const SHAPE_LABELS = { smooth: "圓潤", angular: "稜角", flat: "扁平" };
 const MATERIAL_LABELS = { river: "溪石・霧灰", sand: "砂岩・暖米", slate: "頁岩・深墨" };
 const COLOR_LABELS = { river: "霧灰", sand: "暖米", slate: "深墨" };
@@ -178,7 +179,7 @@ function renderGallery() {
       stones.length ? "沒有找到符合條件的石頭" : "水面仍然安靜",
       stones.length
         ? "試試其他搜尋文字或篩選條件。"
-        : "目前還沒有公開收藏。新的寄託經創作者公開後，會在這裡慢慢浮現。",
+        : "將會慢慢浮現...",
     );
     return;
   }
@@ -201,7 +202,7 @@ async function loadGallery() {
   try {
     const stoneResult = await supabase
       .from("stones")
-      .select("id, shape_key, material_key, title, public_text, tags, completed_at")
+      .select(STONE_COLUMNS)
       .eq("gallery_visibility", "public")
       .order("completed_at", { ascending: false })
       .limit(200);
@@ -216,6 +217,41 @@ async function loadGallery() {
     status.textContent = "收藏館目前無法載入，請確認網路連線後重新整理。";
     count.textContent = "";
     showEmptyState("暫時無法讀取", "請稍後再試。");
+  }
+}
+
+async function openLinkedStone() {
+  const stoneId = new URLSearchParams(window.location.search).get("stone");
+  if (stoneId === null || currentStoneId) return;
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(stoneId)) {
+    status.textContent = "石頭連結無效，請回到水面重新選擇。";
+    return;
+  }
+
+  const galleryStatus = status.textContent;
+  status.textContent = "正在尋找這顆石頭……";
+  try {
+    const { data, error } = await supabase
+      .from("stones")
+      .select(STONE_COLUMNS)
+      .eq("gallery_visibility", "public")
+      .eq("id", stoneId)
+      .maybeSingle();
+    if (error) throw error;
+    if (currentStoneId) {
+      status.textContent = galleryStatus;
+      return;
+    }
+    if (!data) {
+      status.textContent = "這顆石頭目前不存在或已不再公開。";
+      return;
+    }
+    status.textContent = galleryStatus;
+    openStoneDetails(data);
+    commentBodyInput.focus();
+  } catch (error) {
+    console.error("Could not load the linked public stone.", error);
+    status.textContent = "這顆石頭目前無法載入，請確認網路連線後重新整理。";
   }
 }
 
@@ -583,5 +619,5 @@ dialog.addEventListener("click", (event) => {
   if (event.target === dialog) dialog.close();
 });
 
-loadGallery();
+loadGallery().then(openLinkedStone);
 loadCommentSettings();

@@ -10,6 +10,7 @@ export function bindStoneInteractions({ field, dialog, items, loadPreview, motio
   const title = document.getElementById("stone-dialog-title");
   const meta = document.getElementById("stone-dialog-meta");
   const text = document.getElementById("stone-dialog-text");
+  const commentLink = document.getElementById("stone-comment-link");
   const status = document.getElementById("exhibition-status");
   const byId = new Map(items.map((item) => [item.stone.id, item.stone]));
 
@@ -18,6 +19,7 @@ export function bindStoneInteractions({ field, dialog, items, loadPreview, motio
     title.textContent = stone.title;
     meta.textContent = `${labels.shape} ・ ${labels.material}`;
     text.textContent = stone.public_text || "這顆石頭沒有留下公開文字。";
+    commentLink.href = `/gallery.html?${new URLSearchParams({ stone: stone.id })}`;
     visual.dataset.shape = stone.shape_key;
     visual.dataset.material = stone.material_key;
     image.removeAttribute("src");

@@ -11,6 +11,7 @@ const scenes = new Map(
   SCENE_IDS.map((id) => [id, document.getElementById(id)])
 );
 const storageNotice = document.getElementById("storage-notice");
+const aboutLink = document.getElementById("about-link");
 const drawCanvas = document.getElementById("draw-canvas");
 const brushSizeInput = document.getElementById("brush-size");
 const artworkForm = document.getElementById("artwork-form");
@@ -341,9 +342,11 @@ function renderScene(id, { replace = false, focus = true } = {}) {
     scene.setAttribute("aria-hidden", String(!active));
   }
 
+  aboutLink.hash = id;
+
   if (id === "confirm") {
     confirmStoneTitle.textContent = state.title.trim() || "將自動編號";
-    confirmStoneDescription.textContent = state.publicText || "（沒有填寫作品說明）";
+    confirmStoneDescription.textContent = state.publicText || "（沒有填寫想寄託的話）";
   }
 
   const title = scenes.get(id).querySelector("h1, h2");
@@ -356,7 +359,7 @@ function renderScene(id, { replace = false, focus = true } = {}) {
     draw: "描繪石頭｜寄物 ENTRUST",
     author: "作品資訊｜寄物 ENTRUST",
     confirm: "確認寄託｜寄物 ENTRUST",
-    well: "投入水井｜寄物 ENTRUST",
+    well: "投入湖中｜寄物 ENTRUST",
     complete: "寄託完成｜寄物 ENTRUST",
   };
   document.title = pageTitles[id];

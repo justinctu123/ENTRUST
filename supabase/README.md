@@ -51,6 +51,10 @@ The site uses Vite to load the public `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLIS
 
 The site self-hosts Noto Serif TC through `@fontsource-variable/noto-serif-tc` for consistent Chinese typography. Its SIL Open Font License is included at `/fonts/noto-serif-tc-OFL.txt`.
 
+The deposit flow links to `/about.html` for the work's concept and returns visitors to their previous step.
+
+The exhibition stone dialog links to `/gallery.html?stone=<uuid>`, which loads that public stone directly and opens its comments even if it is outside the gallery's latest 200 results. Missing, hidden, and invalid stones show a message instead.
+
 ## Public deployment
 
 The project is configured for Netlify in the root `netlify.toml`: Netlify builds with `npm run build` and publishes `dist/`. The `main` branch is connected to the Netlify site, so pushes to `main` trigger a new deployment.

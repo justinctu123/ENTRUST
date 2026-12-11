@@ -19,7 +19,7 @@
 
       <header class="masthead">
         <a class="wordmark" href="#home" aria-label="寄物首頁">寄物<span>ENTRUST</span></a>
-        <span class="edition">一件關於放下的練習</span>
+        <a class="about-nav" id="about-link" href="/about.html#home">關於作品</a>
         <a class="edition gallery-nav" href="/gallery.html">石頭收藏館</a>
       </header>
 
@@ -28,9 +28,9 @@
           <p class="eyebrow"><span></span> 一個安放心願的地方</p>
           <h1 id="home-title" tabindex="-1">寄物</h1>
           <p class="intro">
-            有些事情，我們無法決定結果。<br>
-            於是將那些難以言說的情緒與心願，<br>
-            暫時寄託在一顆石頭上。
+            有些願望，帶著期待，也帶著重量。<br>
+            把難以言說的心事寄託在石頭上，<br>
+            讓湖水陪你承接。
           </p>
           <button class="begin-button" type="button" data-action="begin">
             <span>開始寄託</span>
@@ -179,11 +179,11 @@
               <input id="artwork-title" name="title" type="text" maxlength="80" autocomplete="off">
             </label>
             <label class="artwork-field" for="artwork-public-text">
-              <span>作品說明 <span class="artwork-optional">選填</span></span>
+              <span>想寄託的話 <span class="artwork-optional">選填</span></span>
               <textarea id="artwork-public-text" name="public_text" rows="5" maxlength="500"></textarea>
             </label>
             <p class="artwork-visibility-note" id="artwork-visibility-note">
-              名稱留白時，寄託成功後會自動編號。名稱與說明會公開顯示於收藏館，請勿填寫不希望公開的個人資訊。
+              名稱留白時，寄託成功後會自動編號。名稱、文字與石頭圖案會公開顯示於收藏館，請勿填寫或繪製不希望公開的個人資訊。
             </p>
             <nav class="flow-actions" aria-label="作品資訊流程">
               <button class="text-button" type="button" data-action="back-to-drawing">返回繪圖</button>
@@ -214,7 +214,7 @@
           <nav class="flow-actions flow-actions--center" aria-label="確認流程">
             <button class="text-button" type="button" data-action="back-to-author">返回作品資訊</button>
             <button class="begin-button" type="button" data-action="confirm-stone">
-              <span>準備投入水井</span>
+              <span>準備投入湖中</span>
             </button>
           </nav>
         </div>
@@ -224,7 +224,7 @@
         <div class="well-page">
           <p class="eyebrow"><span></span> 05 / 放下</p>
           <h2 id="well-title" tabindex="-1">把它交給水。</h2>
-          <p class="well-copy">準備好了，就讓石頭落入水井。</p>
+          <p class="well-copy">準備好了，就讓石頭落入湖中。</p>
           <p class="well-copy">寄託完成後，石頭會公開顯示於收藏館。</p>
           <div class="well" aria-hidden="true">
             <div class="well__water"></div>
@@ -244,13 +244,14 @@
         <div class="flow-page flow-page--centered completion-page">
           <p class="eyebrow"><span></span> 06 / 寄託完成</p>
           <h2 id="complete-title" tabindex="-1">謝謝你，將心意交給水。</h2>
-          <p class="completion-copy">願它在安靜的地方，慢慢找到自己的答案。</p>
+          <p class="completion-copy">將重量交給湖水，將心意留在此處。<br>願每一份真誠，都能遇見溫柔的回聲。</p>
           <div class="completion-stone drawing-stone" data-shape="smooth" data-material="river" aria-hidden="true">
             <canvas id="complete-canvas"></canvas>
           </div>
           <p class="local-note">完成寄託後，石頭會公開於 ENTRUST 收藏館；未完成的繪圖只暫存在此分頁。</p>
           <nav class="flow-actions flow-actions--center" aria-label="完成寄託">
             <button class="text-button" type="button" data-action="restart">重新開始</button>
+            <a class="text-button" href="/gallery.html">前往石頭收藏館</a>
             <button class="begin-button" type="button" data-action="return-home">
               <span>回到首頁</span>
             </button>
