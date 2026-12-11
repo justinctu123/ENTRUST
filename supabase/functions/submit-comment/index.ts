@@ -36,15 +36,37 @@ async function verifyTurnstile(token: string, remoteAddress: string | null) {
     method: "POST",
     body: form,
   });
-  if (!response.ok) {
-    console.error("Turnstile verification endpoint returned an error.", response.status);
+  let result: unknown;
+  try {
+    result = await response.json();
+  } catch {
+    console.error("Turnstile verification endpoint returned invalid JSON.", response.status);
     return false;
   }
-  const result: unknown = await response.json();
-  if (!isRecord(result)) return false;
+  if (!isRecord(result)) {
+    console.error("Turnstile verification endpoint returned an invalid response.", response.status);
+    return false;
+  }
+  if (!response.ok || result.success !== true) {
+    const knownCodes = [
+      "missing-input-secret", "invalid-input-secret", "missing-input-response",
+      "invalid-input-response", "bad-request", "timeout-or-duplicate", "internal-error",
+    ];
+    const codes = Array.isArray(result["error-codes"])
+      ? result["error-codes"].filter((code: unknown): code is string =>
+        typeof code === "string" && knownCodes.includes(code)
+      )
+      : [];
+    console.error("Turnstile verification failed.", response.status, codes.length ? codes : ["unknown"]);
+    return false;
+  }
 
   const allowedHost = new URL(requiredEnv("SITE_ORIGIN")).hostname;
-  return result.success === true && result.hostname === allowedHost;
+  if (result.hostname !== allowedHost) {
+    console.error("Turnstile verification hostname did not match SITE_ORIGIN.");
+    return false;
+  }
+  return true;
 }
 
 Deno.serve(async (request) => {
