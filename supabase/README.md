@@ -49,6 +49,8 @@ Configure `TURNSTILE_SECRET_KEY` before deploying `submit-comment`. The browser 
 
 The site uses Vite to load the public `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_TURNSTILE_SITE_KEY` from the ignored `.env.local` file. Never add a service-role or other secret key to a `VITE_` variable. Install dependencies with `npm install`, then run `npm run dev`; the configured origin is `http://127.0.0.1:5500`.
 
+The site self-hosts Noto Serif TC through `@fontsource-variable/noto-serif-tc` for consistent Chinese typography. Its SIL Open Font License is included at `/fonts/noto-serif-tc-OFL.txt`.
+
 ## Public deployment
 
 The project is configured for Netlify in the root `netlify.toml`: Netlify builds with `npm run build` and publishes `dist/`. The `main` branch is connected to the Netlify site, so pushes to `main` trigger a new deployment.

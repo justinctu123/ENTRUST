@@ -1,3 +1,5 @@
+@import "@fontsource-variable/noto-serif-tc";
+
 :root {
   color-scheme: light;
   --ink: #293a3b;
@@ -8,7 +10,7 @@
   --accent-dark: #1f5f9e;
   --accent-soft: #e3f0fb;
   --line: rgb(41 58 59 / 15%);
-  font-family: "Noto Serif TC", "Songti TC", "Noto Serif CJK TC", serif;
+  font-family: "Noto Serif TC Variable", "Noto Serif TC", "Songti TC", "Noto Serif CJK TC", serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -319,7 +321,7 @@ h1 {
   padding: 0 clamp(26px, 6.25vw, 100px);
   border-top: 1px solid rgb(38 54 56 / 10%);
   color: var(--muted);
-  font-family: Georgia, "Noto Serif TC", serif;
+  font-family: Georgia, "Noto Serif TC Variable", "Noto Serif TC", serif;
   font-size: 9px;
 }
 
