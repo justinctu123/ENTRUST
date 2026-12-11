@@ -412,6 +412,50 @@
   margin: 0;
 }
 
+.admin-delete-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.admin-delete-row p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.admin-delete-button {
+  flex: 0 0 auto;
+  padding: 9px 12px;
+  border: 1px solid rgb(128 73 60 / 36%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 54%);
+  color: #80493c;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease;
+}
+
+.admin-delete-button:hover {
+  border-color: rgb(128 73 60 / 62%);
+  background: rgb(255 255 255 / 84%);
+}
+
+.admin-delete-button:focus-visible {
+  outline: 1px solid #80493c;
+  outline-offset: 3px;
+}
+
+.admin-delete-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
 .admin-footer {
   margin-top: auto;
 }
@@ -419,6 +463,11 @@
 @media (max-width: 820px) {
   .admin-workspace {
     grid-template-columns: 1fr;
+  }
+
+  .admin-delete-row {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .admin-stone-list {

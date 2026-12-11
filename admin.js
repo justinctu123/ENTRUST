@@ -25,6 +25,7 @@ const preview = document.getElementById("admin-stone-preview");
 const previewImage = document.getElementById("admin-preview-image");
 const saveButton = document.getElementById("admin-save-button");
 const saveStatus = document.getElementById("admin-save-status");
+const deleteButton = document.getElementById("admin-delete-button");
 
 const SHAPE_LABELS = { smooth: "圓潤", angular: "稜角", flat: "扁平" };
 const MATERIAL_LABELS = { river: "溪石・霧灰", sand: "砂岩・暖米", slate: "頁岩・深墨" };
@@ -241,7 +242,7 @@ async function loadStones() {
   listStatus.textContent = "正在讀取石頭資料……";
   const { data, error } = await supabase
     .from("stones")
-    .select("id, shape_key, material_key, title, description, public_text, tags, preview_path, gallery_visibility, display_enabled, completed_at")
+    .select("id, shape_key, material_key, title, description, public_text, tags, preview_path, drawing_path, gallery_visibility, display_enabled, completed_at")
     .order("completed_at", { ascending: false })
     .limit(200);
 
@@ -411,7 +412,7 @@ editorForm.addEventListener("submit", async (event) => {
       display_enabled: editorForm.elements.display_enabled.checked,
     })
     .eq("id", stone.id)
-    .select("id, shape_key, material_key, title, description, public_text, tags, preview_path, gallery_visibility, display_enabled, completed_at")
+    .select("id, shape_key, material_key, title, description, public_text, tags, preview_path, drawing_path, gallery_visibility, display_enabled, completed_at")
     .single();
   saveButton.disabled = false;
 
@@ -425,6 +426,70 @@ editorForm.addEventListener("submit", async (event) => {
   document.getElementById("stone-editor-heading-active").textContent = data.title;
   saveStatus.textContent = "變更已儲存。";
   renderList();
+});
+
+deleteButton.addEventListener("click", async () => {
+  const stone = stones.find((item) => item.id === selectedStoneId);
+  if (!stone) return;
+
+  const confirmed = window.confirm(
+    `確定永久刪除「${stone.title}」嗎？相關留言與收藏也會一併移除，且無法復原。`,
+  );
+  if (!confirmed) return;
+
+  deleteButton.disabled = true;
+  saveStatus.textContent = "正在刪除石頭……";
+  let deleteError;
+  try {
+    ({ error: deleteError } = await supabase
+      .from("stones")
+      .delete()
+      .eq("id", stone.id)
+      .select("id")
+      .single());
+  } catch (requestError) {
+    console.error("Creator stone deletion request failed.", requestError);
+    saveStatus.textContent = "無法連線刪除石頭，請檢查網路後重試。";
+    deleteButton.disabled = false;
+    return;
+  }
+
+  if (deleteError) {
+    console.error("Creator stone deletion failed.", deleteError);
+    saveStatus.textContent = "刪除失敗，請確認權限與網路後重試。";
+    deleteButton.disabled = false;
+    return;
+  }
+
+  stones = stones.filter((item) => item.id !== stone.id);
+  selectedStoneId = null;
+  signedUrls.delete(stone.id);
+  editorForm.reset();
+  editorForm.hidden = true;
+  editorEmpty.hidden = false;
+  document.getElementById("stone-editor-heading").textContent = "選擇一顆石頭";
+  renderList();
+  deleteButton.disabled = false;
+
+  const assetPaths = [stone.preview_path, stone.drawing_path].filter(Boolean);
+  if (assetPaths.length) {
+    let storageError;
+    try {
+      ({ error: storageError } = await supabase.storage
+        .from("stone-art")
+        .remove(assetPaths));
+    } catch (requestError) {
+      console.error("Stone was deleted, but its storage cleanup request failed.", requestError);
+      listStatus.textContent = "石頭資料已刪除，但圖片清理失敗；請聯絡管理員清除儲存檔案。";
+      return;
+    }
+    if (storageError) {
+      console.error("Stone was deleted, but its storage assets could not be removed.", storageError);
+      listStatus.textContent = "石頭資料已刪除，但圖片清理失敗；請聯絡管理員清除儲存檔案。";
+      return;
+    }
+  }
+  listStatus.textContent = "石頭及其圖片已刪除。";
 });
 
 document.getElementById("admin-signout").addEventListener("click", signOut);

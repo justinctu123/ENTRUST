@@ -97,7 +97,7 @@ Deno.serve(async (request) => {
   ) {
     return jsonResponse({ error: "公開狀態選項無效。" }, 400, cors.headers);
   }
-  const galleryVisibility = body.galleryVisibility === "public" ? "public" : "hidden";
+  const galleryVisibility = body.galleryVisibility === "hidden" ? "hidden" : "public";
 
   let admin: ReturnType<typeof createAdminClient>;
   let rateLimit: Awaited<ReturnType<typeof consumeRateLimit>>;

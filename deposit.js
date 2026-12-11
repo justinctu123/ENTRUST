@@ -102,7 +102,7 @@ export async function completeDeposit({ shape, material, strokes }) {
       title: "未命名的石頭",
       description: "",
       publicText: "",
-      galleryVisibility: "hidden",
+      galleryVisibility: "public",
     },
   });
 
