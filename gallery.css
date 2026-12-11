@@ -604,7 +604,8 @@
 }
 
 .comment-name-actions .begin-button {
-  padding: 11px 18px;
+  margin-top: 0;
+  padding: 12px 18px;
 }
 
 @media (max-width: 960px) {
