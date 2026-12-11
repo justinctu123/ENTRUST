@@ -44,6 +44,34 @@
             <span>登入管理介面</span><span class="button-arrow" aria-hidden="true">↗</span>
           </button>
         </form>
+        <button class="admin-recovery-link" id="admin-forgot-password" type="button">忘記密碼？</button>
+        <form class="admin-login-form" id="admin-password-recovery-form" hidden>
+          <p class="admin-status">輸入創作者帳號 Email，我們會寄送設定新密碼的連結。</p>
+          <label>
+            <span>創作者 Email</span>
+            <input name="email" type="email" autocomplete="email" required>
+          </label>
+          <button class="begin-button" id="admin-recovery-button" type="submit">
+            <span>寄送重設連結</span><span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+          <p class="admin-status" id="admin-recovery-status" role="status" aria-live="polite"></p>
+          <button class="admin-recovery-link" id="admin-back-to-login" type="button">返回登入</button>
+        </form>
+        <form class="admin-login-form" id="admin-password-update-form" hidden>
+          <p class="admin-status">請設定至少 8 個字元的新密碼。</p>
+          <label>
+            <span>新密碼</span>
+            <input name="password" type="password" autocomplete="new-password" minlength="8" required>
+          </label>
+          <label>
+            <span>確認新密碼</span>
+            <input name="password_confirmation" type="password" autocomplete="new-password" minlength="8" required>
+          </label>
+          <button class="begin-button" id="admin-password-update-button" type="submit">
+            <span>更新密碼</span><span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+          <p class="admin-status" id="admin-password-update-status" role="status" aria-live="polite"></p>
+        </form>
         <p class="admin-status" id="admin-login-status" role="status" aria-live="polite">
           請使用已授權的創作者帳號登入。
         </p>

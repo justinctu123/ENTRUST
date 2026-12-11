@@ -4,6 +4,14 @@ const loginPanel = document.getElementById("admin-login-panel");
 const loginForm = document.getElementById("admin-login-form");
 const loginButton = document.getElementById("admin-login-button");
 const loginStatus = document.getElementById("admin-login-status");
+const forgotPasswordButton = document.getElementById("admin-forgot-password");
+const passwordRecoveryForm = document.getElementById("admin-password-recovery-form");
+const passwordRecoveryButton = document.getElementById("admin-recovery-button");
+const passwordRecoveryStatus = document.getElementById("admin-recovery-status");
+const backToLoginButton = document.getElementById("admin-back-to-login");
+const passwordUpdateForm = document.getElementById("admin-password-update-form");
+const passwordUpdateButton = document.getElementById("admin-password-update-button");
+const passwordUpdateStatus = document.getElementById("admin-password-update-status");
 const signOutStatus = document.getElementById("admin-signout-status");
 const dashboard = document.getElementById("admin-dashboard");
 const list = document.getElementById("admin-stone-list");
@@ -25,6 +33,7 @@ let stones = [];
 let selectedStoneId = null;
 let imageObserver;
 let signedUrls = new Map();
+let passwordRecoveryInProgress = false;
 
 function setLoginMessage(message) {
   loginStatus.textContent = message;
@@ -33,7 +42,29 @@ function setLoginMessage(message) {
 function showLogin(message = "請使用已授權的創作者帳號登入。") {
   dashboard.hidden = true;
   loginPanel.hidden = false;
+  loginForm.hidden = false;
+  forgotPasswordButton.hidden = false;
+  passwordRecoveryForm.hidden = true;
+  passwordUpdateForm.hidden = true;
   setLoginMessage(message);
+}
+
+function showPasswordRecovery() {
+  loginForm.hidden = true;
+  forgotPasswordButton.hidden = true;
+  passwordRecoveryForm.hidden = false;
+  passwordUpdateForm.hidden = true;
+  setLoginMessage("");
+}
+
+function showPasswordUpdate() {
+  loginPanel.hidden = false;
+  dashboard.hidden = true;
+  loginForm.hidden = true;
+  forgotPasswordButton.hidden = true;
+  passwordRecoveryForm.hidden = true;
+  passwordUpdateForm.hidden = false;
+  setLoginMessage("");
 }
 
 async function loadCreator(session) {
@@ -252,6 +283,98 @@ loginForm.addEventListener("submit", async (event) => {
   await loadCreator(data.session);
 });
 
+forgotPasswordButton.addEventListener("click", () => {
+  passwordRecoveryForm.elements.email.value = loginForm.elements.email.value.trim();
+  passwordRecoveryStatus.textContent = "";
+  showPasswordRecovery();
+});
+
+backToLoginButton.addEventListener("click", () => {
+  showLogin();
+});
+
+passwordRecoveryForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  passwordRecoveryButton.disabled = true;
+  passwordRecoveryStatus.textContent = "正在寄送重設連結……";
+
+  const email = String(new FormData(passwordRecoveryForm).get("email") || "").trim();
+  const redirectTo = new URL("/admin.html?password-reset=1", window.location.origin).toString();
+  let error;
+  try {
+    ({ error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo }));
+  } catch (requestError) {
+    console.error("Password recovery request failed.", requestError);
+    passwordRecoveryStatus.textContent = "無法連線寄送重設連結，請檢查網路後再試。";
+    passwordRecoveryButton.disabled = false;
+    return;
+  }
+  passwordRecoveryButton.disabled = false;
+
+  if (error) {
+    console.error("Password recovery email could not be sent.", error);
+    passwordRecoveryStatus.textContent = error.message.toLowerCase().includes("rate limit")
+      ? "寄信頻率已達上限，請稍後再試。"
+      : `無法寄送重設連結：${error.message}`;
+    return;
+  }
+
+  passwordRecoveryStatus.textContent = "重設連結已寄出，請查看收件匣及垃圾郵件。";
+});
+
+passwordUpdateForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const formData = new FormData(passwordUpdateForm);
+  const password = String(formData.get("password") || "");
+  const confirmation = String(formData.get("password_confirmation") || "");
+
+  if (password.length < 8) {
+    passwordUpdateStatus.textContent = "新密碼至少需要 8 個字元。";
+    return;
+  }
+  if (password !== confirmation) {
+    passwordUpdateStatus.textContent = "兩次輸入的密碼不一致。";
+    return;
+  }
+
+  passwordUpdateButton.disabled = true;
+  passwordUpdateStatus.textContent = "正在更新密碼……";
+  let error;
+  try {
+    ({ error } = await supabase.auth.updateUser({ password }));
+  } catch (requestError) {
+    console.error("Password update request failed.", requestError);
+    passwordUpdateStatus.textContent = "無法連線更新密碼，請檢查網路後再試。";
+    passwordUpdateButton.disabled = false;
+    return;
+  }
+  passwordUpdateButton.disabled = false;
+
+  if (error) {
+    console.error("Password update failed.", error);
+    passwordUpdateStatus.textContent = `密碼更新失敗：${error.message}`;
+    return;
+  }
+
+  window.history.replaceState(null, "", window.location.pathname);
+  passwordUpdateForm.reset();
+  let signOutError;
+  try {
+    ({ error: signOutError } = await supabase.auth.signOut());
+  } catch (requestError) {
+    console.error("Password was updated, but sign-out request failed.", requestError);
+    showLogin("密碼已更新，但登出未完成；請重新整理後使用新密碼登入。");
+    return;
+  }
+  if (signOutError) {
+    console.error("Password was updated, but sign-out failed.", signOutError);
+    showLogin("密碼已更新，但登出未完成；請重新整理後使用新密碼登入。");
+    return;
+  }
+
+  showLogin("密碼已更新，請使用新密碼登入。");
+});
+
 editorForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const stone = stones.find((item) => item.id === selectedStoneId);
@@ -308,11 +431,27 @@ document.getElementById("admin-signout").addEventListener("click", signOut);
 searchInput.addEventListener("input", renderList);
 visibilityFilter.addEventListener("change", renderList);
 
+supabase.auth.onAuthStateChange((event) => {
+  if (event === "PASSWORD_RECOVERY") {
+    passwordRecoveryInProgress = true;
+    showPasswordUpdate();
+  }
+});
+
 async function initialize() {
   const { data, error } = await supabase.auth.getSession();
   if (error) {
     console.error("Could not restore the creator session.", error);
     showLogin("無法讀取登入狀態，請重新整理頁面。");
+    return;
+  }
+  const isRecoveryRedirect = new URLSearchParams(window.location.search).get("password-reset") === "1";
+  if (isRecoveryRedirect || passwordRecoveryInProgress) {
+    if (!data.session) {
+      showLogin("重設密碼連結無效或已過期，請重新寄送。");
+      return;
+    }
+    showPasswordUpdate();
     return;
   }
   if (data.session) await loadCreator(data.session);

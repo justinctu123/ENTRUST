@@ -19,6 +19,34 @@
   gap: 18px;
 }
 
+.admin-login-form[hidden],
+.admin-recovery-link[hidden] {
+  display: none;
+}
+
+.admin-recovery-link {
+  justify-self: start;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.admin-recovery-link:hover {
+  color: var(--ink);
+}
+
+.admin-recovery-link:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 3px;
+}
+
 .admin-login-form label,
 .admin-editor-form > label,
 .admin-editor-options > label:first-child {
