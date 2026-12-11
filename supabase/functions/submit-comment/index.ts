@@ -85,13 +85,42 @@ Deno.serve(async (request) => {
   if (!captchaToken) return jsonResponse({ error: "請先完成防濫用驗證。" }, 400, cors.headers);
 
   let admin: ReturnType<typeof createAdminClient>;
-  let rateLimit: Awaited<ReturnType<typeof consumeRateLimit>>;
   try {
     admin = createAdminClient();
-    rateLimit = await consumeRateLimit(admin, request, "submit-comment", 5, 900);
   } catch (error) {
     console.error("Comment service configuration is incomplete.", error);
     return jsonResponse({ error: "留言服務尚未完成設定，請稍後再試。" }, 503, cors.headers);
+  }
+
+  let settingsResult;
+  try {
+    settingsResult = await admin
+      .from("comment_settings")
+      .select("comment_max_length, author_name_max_length, blocked_prompt, rate_limit_max_attempts, rate_limit_window_minutes")
+      .eq("singleton_id", true)
+      .maybeSingle();
+  } catch (error) {
+    console.error("Comment settings could not be requested.", error);
+    return jsonResponse({ error: "留言設定目前無法讀取，請稍後再試。" }, 503, cors.headers);
+  }
+  const { data: settings, error: settingsError } = settingsResult;
+  if (settingsError || !settings) {
+    console.error("Comment settings could not be loaded.", settingsError?.message);
+    return jsonResponse({ error: "留言設定目前無法讀取，請稍後再試。" }, 503, cors.headers);
+  }
+
+  let rateLimit: Awaited<ReturnType<typeof consumeRateLimit>>;
+  try {
+    rateLimit = await consumeRateLimit(
+      admin,
+      request,
+      "submit-comment",
+      settings.rate_limit_max_attempts,
+      settings.rate_limit_window_minutes * 60,
+    );
+  } catch (error) {
+    console.error("Comment rate limit could not be checked.", error);
+    return jsonResponse({ error: "目前無法驗證留言頻率，請稍後再試。" }, 503, cors.headers);
   }
   if (rateLimit.unavailable) {
     return jsonResponse({ error: "目前無法驗證留言頻率，請稍後再試。" }, 503, cors.headers);
@@ -100,26 +129,17 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: "留言次數過多，請稍後再試。" }, 429, cors.headers);
   }
 
-  let settingsResult;
   let filterResult;
   try {
-    [settingsResult, filterResult] = await Promise.all([
-      admin
-        .from("comment_settings")
-        .select("comment_max_length, author_name_max_length, blocked_prompt")
-        .eq("singleton_id", true)
-        .maybeSingle(),
-      admin.from("comment_filter_terms").select("term"),
-    ]);
+    filterResult = await admin.from("comment_filter_terms").select("term");
   } catch (error) {
     console.error("Comment rules could not be requested.", error);
     return jsonResponse({ error: "留言設定目前無法讀取，請稍後再試。" }, 503, cors.headers);
   }
-  const { data: settings, error: settingsError } = settingsResult;
   const { data: filterRows, error: filterError } = filterResult;
 
-  if (settingsError || filterError || !settings) {
-    console.error("Comment rules could not be loaded.", settingsError?.message, filterError?.message);
+  if (filterError) {
+    console.error("Comment rules could not be loaded.", filterError.message);
     return jsonResponse({ error: "留言設定目前無法讀取，請稍後再試。" }, 503, cors.headers);
   }
 

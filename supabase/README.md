@@ -12,6 +12,8 @@ When a deposit has no title, `complete-deposit` assigns the next three-digit num
 
 `20261212020000_comment_experience.sql` adds the shared comment limits, filter terms, and random-alias list. Apply it and deploy the updated `submit-comment` function before enabling comment submissions.
 
+`20261212030000_comment_rate_limit_settings.sql` adds creator-editable comment rate limits. Apply it before deploying the updated `submit-comment` function and creator page.
+
 New Auth accounts receive the `member` role. Promote creator and exhibition accounts only through a trusted Supabase SQL session or backend process; never accept role changes from browser-submitted user metadata.
 
 ```sql
@@ -33,7 +35,7 @@ Set these function secrets before deployment:
 - `TURNSTILE_SECRET_KEY`: Cloudflare Turnstile secret required by `submit-comment`.
 - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`: Supabase project URL and server-only service key, normally provided by the Supabase Edge Function runtime. Keep the service key exclusively on the server.
 
-`complete-deposit` and `get-stone-asset` are deployed. `submit-comment` is not deployed yet; apply the comment migration and configure `TURNSTILE_SECRET_KEY` before deploying it. The browser also needs the public Turnstile site key. The function publishes valid comments immediately, uses the database-managed limits and filter terms, and keeps the five-submissions-per-15-minutes limit. The asset function issues short-lived signed URLs only for public previews or assets available to an authorized creator/display device.
+Configure `TURNSTILE_SECRET_KEY` before deploying `submit-comment`. The browser also needs the public Turnstile site key. The function publishes valid comments immediately and uses database-managed limits and filter terms. Creators can set the per-IP comment attempt limit (1–1000) and window (1–1440 minutes); the default remains 5 attempts per 15 minutes. Attempts that reach the rate-limit check count even when later validation fails. Changes apply to existing counters and their original window start; they do not reset them. The asset function issues short-lived signed URLs only for public previews or assets available to an authorized creator/display device.
 
 `submit-comment` and `get-stone-asset` intentionally do not require a JWT at the API gateway so public gallery visitors do not need anonymous Auth accounts. `submit-comment` still checks the exact `SITE_ORIGIN`, Turnstile, the rate limit, and that the target stone is public before writing. `get-stone-asset` enforces visibility: public callers can request only published preview images; drawing files remain creator-only, and exhibition-device access requires a valid role-bearing JWT. Requests are rate limited.
 

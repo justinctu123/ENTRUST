@@ -346,7 +346,7 @@ async function loadCommentSettings() {
   try {
     ({ data, error } = await supabase
       .from("comment_settings")
-      .select("comment_max_length, author_name_max_length, blocked_prompt")
+      .select("comment_max_length, author_name_max_length, blocked_prompt, rate_limit_max_attempts, rate_limit_window_minutes")
       .eq("singleton_id", true)
       .maybeSingle());
   } catch (requestError) {
@@ -364,6 +364,8 @@ async function loadCommentSettings() {
   commentSettingsForm.elements.comment_max_length.value = data.comment_max_length;
   commentSettingsForm.elements.author_name_max_length.value = data.author_name_max_length;
   commentSettingsForm.elements.blocked_prompt.value = data.blocked_prompt;
+  commentSettingsForm.elements.rate_limit_max_attempts.value = data.rate_limit_max_attempts;
+  commentSettingsForm.elements.rate_limit_window_minutes.value = data.rate_limit_window_minutes;
   commentSettingsStatus.textContent = "";
 }
 
@@ -708,13 +710,17 @@ commentSettingsForm.addEventListener("submit", async (event) => {
   const commentMaximum = Number(commentSettingsForm.elements.comment_max_length.value);
   const authorMaximum = Number(commentSettingsForm.elements.author_name_max_length.value);
   const blockedPrompt = String(commentSettingsForm.elements.blocked_prompt.value || "").trim();
+  const rateLimitMaxAttempts = Number(commentSettingsForm.elements.rate_limit_max_attempts.value);
+  const rateLimitWindowMinutes = Number(commentSettingsForm.elements.rate_limit_window_minutes.value);
 
   if (
     !Number.isInteger(commentMaximum) || commentMaximum < 1 || commentMaximum > 500 ||
     !Number.isInteger(authorMaximum) || authorMaximum < 1 || authorMaximum > 40 ||
-    !blockedPrompt || countCharacters(blockedPrompt) > 120
+    !blockedPrompt || countCharacters(blockedPrompt) > 120 ||
+    !Number.isInteger(rateLimitMaxAttempts) || rateLimitMaxAttempts < 1 || rateLimitMaxAttempts > 1000 ||
+    !Number.isInteger(rateLimitWindowMinutes) || rateLimitWindowMinutes < 1 || rateLimitWindowMinutes > 1440
   ) {
-    commentSettingsStatus.textContent = "請確認字數範圍與提示文字內容。";
+    commentSettingsStatus.textContent = "請確認字數、投稿頻率範圍與提示文字內容。";
     return;
   }
 
@@ -729,6 +735,8 @@ commentSettingsForm.addEventListener("submit", async (event) => {
         comment_max_length: commentMaximum,
         author_name_max_length: authorMaximum,
         blocked_prompt: blockedPrompt,
+        rate_limit_max_attempts: rateLimitMaxAttempts,
+        rate_limit_window_minutes: rateLimitWindowMinutes,
       })
       .eq("singleton_id", true)
       .select("singleton_id")

@@ -221,6 +221,15 @@
                 <span>敏感詞提示文字</span>
                 <input name="blocked_prompt" type="text" maxlength="120" required>
               </label>
+              <label>
+                <span>投稿頻率時間區間（分鐘，1–1440）</span>
+                <input name="rate_limit_window_minutes" type="number" min="1" max="1440" step="1" required>
+              </label>
+              <label>
+                <span>區間內最多投稿嘗試次數（1–1000）</span>
+                <input name="rate_limit_max_attempts" type="number" min="1" max="1000" step="1" required>
+              </label>
+              <p class="admin-community-status">同一 IP 共用額度，通過基本格式檢查後的投稿嘗試即使失敗也會計入。修改後沿用目前的計數與時間起點。</p>
               <p id="comment-settings-status" class="admin-community-status" role="status" aria-live="polite"></p>
               <button class="begin-button" id="comment-settings-save" type="submit">
                 <span>儲存設定</span>
