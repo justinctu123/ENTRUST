@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#c7d9d8">
+    <meta name="description" content="ENTRUST 創作者石頭管理介面。">
+    <title>創作者管理｜寄物 ENTRUST</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/gallery.css">
+    <link rel="stylesheet" href="/admin.css">
+    <script type="module" src="/admin.js"></script>
+  </head>
+  <body class="gallery-body admin-body">
+    <div class="water" aria-hidden="true">
+      <span class="water__glow"></span>
+      <span class="water__ripple water__ripple--one"></span>
+      <span class="water__ripple water__ripple--two"></span>
+    </div>
+
+    <main class="gallery-shell admin-shell">
+      <header class="gallery-masthead">
+        <a class="wordmark" href="/index.html" aria-label="回到寄物首頁">寄物<span>ENTRUST</span></a>
+        <a class="gallery-home-link" href="/gallery.html">回到收藏館 <span aria-hidden="true">↗</span></a>
+      </header>
+
+      <section class="gallery-intro admin-intro" aria-labelledby="admin-title">
+        <p class="eyebrow"><span></span> 創作者工作室</p>
+        <h1 id="admin-title">石頭管理</h1>
+        <p>只有獲得授權的創作者帳號可以查看與管理寄託資料。</p>
+      </section>
+
+      <section class="admin-login-panel" id="admin-login-panel" aria-label="創作者登入">
+        <form class="admin-login-form" id="admin-login-form">
+          <label>
+            <span>創作者 Email</span>
+            <input name="email" type="email" autocomplete="username" required>
+          </label>
+          <label>
+            <span>密碼</span>
+            <input name="password" type="password" autocomplete="current-password" required>
+          </label>
+          <button class="begin-button" id="admin-login-button" type="submit">
+            <span>登入管理介面</span><span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+        </form>
+        <p class="admin-status" id="admin-login-status" role="status" aria-live="polite">
+          請使用已授權的創作者帳號登入。
+        </p>
+      </section>
+
+      <section class="admin-dashboard" id="admin-dashboard" aria-label="石頭管理工作區" hidden>
+        <header class="admin-toolbar">
+          <p id="creator-identity"></p>
+          <div class="admin-toolbar-actions">
+            <p class="admin-signout-status" id="admin-signout-status" role="status" aria-live="polite"></p>
+            <button class="text-button" id="admin-signout" type="button">登出</button>
+          </div>
+        </header>
+
+        <div class="admin-workspace">
+          <aside class="admin-list-panel" aria-labelledby="stone-list-title">
+            <div class="admin-list-heading">
+              <h2 id="stone-list-title">石頭名錄</h2>
+              <span id="stone-count"></span>
+            </div>
+            <div class="admin-list-filters">
+              <label>
+                <span class="visually-hidden">搜尋石頭</span>
+                <input id="admin-search" type="search" placeholder="搜尋名稱或文字" autocomplete="off">
+              </label>
+              <label>
+                <span class="visually-hidden">依公開狀態篩選</span>
+                <select id="admin-visibility-filter">
+                  <option value="">全部狀態</option>
+                  <option value="hidden">隱藏</option>
+                  <option value="public">公開</option>
+                </select>
+              </label>
+            </div>
+            <p class="admin-list-status" id="stone-list-status" role="status" aria-live="polite"></p>
+            <div class="admin-stone-list" id="admin-stone-list"></div>
+          </aside>
+
+          <section class="admin-editor-panel" aria-label="石頭資料編輯">
+            <div class="admin-editor-empty" id="admin-editor-empty">
+              <h2 id="stone-editor-heading">選擇一顆石頭</h2>
+              <p>可編輯石頭資料、公開狀態與展場顯示設定。</p>
+            </div>
+            <form class="admin-editor-form" id="admin-editor-form" hidden>
+              <div class="admin-stone-preview" id="admin-stone-preview">
+                <img id="admin-preview-image" alt="">
+              </div>
+              <div class="admin-editor-heading">
+                <div>
+                  <p class="eyebrow"><span></span> 編輯資料</p>
+                  <h2 id="stone-editor-heading-active"></h2>
+                  <p class="admin-stone-meta" id="admin-stone-meta"></p>
+                </div>
+                <span class="admin-id" id="admin-stone-id"></span>
+              </div>
+              <label>
+                <span>石頭名稱</span>
+                <input name="title" type="text" maxlength="80" required>
+              </label>
+              <label>
+                <span>創作者描述</span>
+                <textarea name="description" rows="3" maxlength="1200"></textarea>
+              </label>
+              <label>
+                <span>公開文字</span>
+                <textarea name="public_text" rows="3" maxlength="500"></textarea>
+              </label>
+              <label>
+                <span>標籤（以逗號分隔，最多 20 個）</span>
+                <input name="tags" type="text" autocomplete="off">
+              </label>
+              <div class="admin-editor-options">
+                <label>
+                  <span>收藏館狀態</span>
+                  <select name="gallery_visibility">
+                    <option value="hidden">隱藏</option>
+                    <option value="public">公開</option>
+                  </select>
+                </label>
+                <label class="admin-checkbox">
+                  <input name="display_enabled" type="checkbox">
+                  <span>允許展場展示</span>
+                </label>
+              </div>
+              <div class="admin-save-row">
+                <p class="admin-save-status" id="admin-save-status" role="status" aria-live="polite"></p>
+                <button class="begin-button" id="admin-save-button" type="submit">
+                  <span>儲存變更</span><span class="button-arrow" aria-hidden="true">↗</span>
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </section>
+
+      <footer class="gallery-footer admin-footer">
+        <span>ENTRUST</span>
+        <span>管理權限由資料庫 RLS 驗證。</span>
+      </footer>
+    </main>
+  </body>
+</html>

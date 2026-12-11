@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#fff7ef">
+    <meta name="description" content="寄物 ENTRUST — 將難以言說的情緒與心願，暫時寄託在一顆石頭上。">
+    <title>寄物 ENTRUST</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <main class="site-shell">
+      <div class="water" aria-hidden="true">
+        <span class="water__glow"></span>
+        <span class="water__ripple water__ripple--one"></span>
+        <span class="water__ripple water__ripple--two"></span>
+      </div>
+
+      <header class="masthead">
+        <a class="wordmark" href="#home" aria-label="寄物首頁">寄物<span>ENTRUST</span></a>
+        <span class="edition">一件關於放下的練習</span>
+        <a class="edition gallery-nav" href="/gallery.html">石頭收藏館</a>
+      </header>
+
+      <section class="scene scene--home is-active" id="home" aria-labelledby="home-title">
+        <div class="scene__content">
+          <p class="eyebrow"><span></span> 一個安放心願的地方</p>
+          <h1 id="home-title" tabindex="-1">寄物</h1>
+          <p class="intro">
+            有些事情，我們無法決定結果。<br>
+            於是將那些難以言說的情緒與心願，<br>
+            暫時寄託在一顆石頭上。
+          </p>
+          <button class="begin-button" type="button" data-action="begin">
+            <span>開始寄託</span><span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+        </div>
+
+        <figure class="stone-wrap" aria-label="一顆安放在水面上的許願石">
+          <span class="stone-shadow" aria-hidden="true"></span>
+          <div class="stone" aria-hidden="true"></div>
+          <figcaption>把說不出口的，交給水。</figcaption>
+        </figure>
+
+        <span class="scroll-note" aria-hidden="true">向心裡靠近 <span>↓</span></span>
+      </section>
+
+      <section class="scene scene--next" id="next" aria-labelledby="next-title" aria-hidden="true">
+        <div class="next-card">
+          <p class="eyebrow"><span></span> 在這裡，慢一點也沒關係</p>
+          <h2 id="next-title" tabindex="-1">先替心願，<br>找一個可以停留的地方。</h2>
+          <p class="next-copy">
+            不必急著說清楚，也不必知道答案。<br>
+            想像把那件事輕輕放進石頭裡，<br>
+            讓水替你保管一會兒。
+          </p>
+          <button class="begin-button" type="button" data-action="start-deposit">
+            <span>開始選石</span><span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+          <button class="begin-button begin-button--back" type="button" data-action="back">
+            <span class="back-arrow" aria-hidden="true">↙</span><span>回到水面</span>
+          </button>
+        </div>
+        <div class="small-stone" aria-hidden="true"></div>
+        <span class="scene-index">01 <span>—</span> 02</span>
+      </section>
+
+      <section class="scene flow-scene" id="select" aria-labelledby="select-title" aria-hidden="true">
+        <div class="flow-page">
+          <header class="flow-heading">
+            <p class="eyebrow"><span></span> 01 / 選擇</p>
+            <h2 id="select-title" tabindex="-1">挑一顆願意承接心意的石頭</h2>
+            <p>選擇它的形狀與質地，沒有標準答案。</p>
+          </header>
+
+          <div class="selection-layout">
+            <div class="selection-controls">
+              <fieldset class="choice-group">
+                <legend>形狀</legend>
+                <div class="choice-grid choice-grid--shape">
+                  <button class="choice-card" type="button" data-shape-choice="smooth" aria-pressed="true">
+                    <span class="stone-swatch stone-swatch--smooth" aria-hidden="true"></span>
+                    <span>圓潤</span>
+                  </button>
+                  <button class="choice-card" type="button" data-shape-choice="angular" aria-pressed="false">
+                    <span class="stone-swatch stone-swatch--angular" aria-hidden="true"></span>
+                    <span>稜角</span>
+                  </button>
+                  <button class="choice-card" type="button" data-shape-choice="flat" aria-pressed="false">
+                    <span class="stone-swatch stone-swatch--flat" aria-hidden="true"></span>
+                    <span>扁平</span>
+                  </button>
+                </div>
+              </fieldset>
+
+              <fieldset class="choice-group">
+                <legend>質地</legend>
+                <div class="choice-grid choice-grid--material">
+                  <button class="choice-card" type="button" data-material-choice="river" aria-pressed="true">
+                    <span>溪石・霧灰</span>
+                  </button>
+                  <button class="choice-card" type="button" data-material-choice="sand" aria-pressed="false">
+                    <span>砂岩・暖米</span>
+                  </button>
+                  <button class="choice-card" type="button" data-material-choice="slate" aria-pressed="false">
+                    <span>頁岩・深墨</span>
+                  </button>
+                </div>
+              </fieldset>
+            </div>
+
+            <div class="stone-preview-wrap" aria-label="目前選擇的石頭">
+              <div class="stone-preview" data-shape="smooth" data-material="river" aria-hidden="true"></div>
+              <p>一顆石頭，一份暫存。</p>
+            </div>
+          </div>
+
+          <nav class="flow-actions" aria-label="選石流程">
+            <button class="text-button" type="button" data-action="back-to-intro">返回介紹</button>
+            <button class="begin-button" type="button" data-action="go-to-drawing">
+              <span>在石頭上留下圖案</span><span class="button-arrow" aria-hidden="true">↗</span>
+            </button>
+          </nav>
+        </div>
+      </section>
+
+      <section class="scene flow-scene" id="draw" aria-labelledby="draw-title" aria-hidden="true">
+        <div class="flow-page">
+          <header class="flow-heading">
+            <p class="eyebrow"><span></span> 02 / 描繪</p>
+            <h2 id="draw-title" tabindex="-1">讓心意慢慢浮現</h2>
+            <p>用手指或滑鼠，在石頭上留下你的記號。</p>
+          </header>
+
+          <div class="drawing-stage">
+            <div class="drawing-stone" data-shape="smooth" data-material="river">
+              <canvas id="draw-canvas" aria-label="石頭繪圖畫布">你的瀏覽器不支援畫布繪圖。</canvas>
+            </div>
+          </div>
+
+          <div class="drawing-tools">
+            <fieldset class="tool-group">
+              <legend>畫筆顏色</legend>
+              <div class="color-options">
+                <button class="color-swatch is-selected" type="button" data-color="#27383a" aria-label="墨黑" aria-pressed="true"></button>
+                <button class="color-swatch" type="button" data-color="#f5f0e5" aria-label="米白" aria-pressed="false"></button>
+                <button class="color-swatch" type="button" data-color="#779b9a" aria-label="水藍" aria-pressed="false"></button>
+                <button class="color-swatch" type="button" data-color="#a57762" aria-label="陶土" aria-pressed="false"></button>
+              </div>
+            </fieldset>
+            <label class="tool-group brush-control" for="brush-size">
+              <span>筆觸大小</span>
+              <input id="brush-size" type="range" min="3" max="22" value="8">
+            </label>
+            <div class="tool-actions">
+              <button class="text-button" type="button" data-action="undo-stroke">復原上一筆</button>
+              <button class="text-button" type="button" data-action="clear-drawing">清除圖案</button>
+            </div>
+          </div>
+
+          <nav class="flow-actions" aria-label="繪製流程">
+            <button class="text-button" type="button" data-action="back-to-selection">返回選石</button>
+            <button class="begin-button" type="button" data-action="review-stone">
+              <span>確認這顆石頭</span><span class="button-arrow" aria-hidden="true">↗</span>
+            </button>
+          </nav>
+        </div>
+      </section>
+
+      <section class="scene flow-scene" id="confirm" aria-labelledby="confirm-title" aria-hidden="true">
+        <div class="flow-page flow-page--centered">
+          <header class="flow-heading">
+            <p class="eyebrow"><span></span> 03 / 確認</p>
+            <h2 id="confirm-title" tabindex="-1">這就是你想寄託的模樣嗎？</h2>
+            <p>如果還想調整，可以回去繼續描繪。</p>
+          </header>
+          <div class="drawing-stage drawing-stage--confirm">
+            <div class="drawing-stone drawing-stone--confirm" data-shape="smooth" data-material="river">
+              <canvas id="confirm-canvas" aria-label="已完成的石頭預覽"></canvas>
+            </div>
+          </div>
+          <nav class="flow-actions flow-actions--center" aria-label="確認流程">
+            <button class="text-button" type="button" data-action="back-to-drawing">回去修改</button>
+            <button class="begin-button" type="button" data-action="confirm-stone">
+              <span>準備投入水井</span><span class="button-arrow" aria-hidden="true">↗</span>
+            </button>
+          </nav>
+        </div>
+      </section>
+
+      <section class="scene flow-scene" id="well" aria-labelledby="well-title" aria-hidden="true">
+        <div class="well-page">
+          <p class="eyebrow"><span></span> 04 / 放下</p>
+          <h2 id="well-title" tabindex="-1">把它交給水。</h2>
+          <p class="well-copy">準備好了，就讓石頭落入水井。</p>
+          <div class="well" aria-hidden="true">
+            <div class="well__water"></div>
+            <div class="well__ripple"></div>
+            <div class="well__stone drawing-stone" data-shape="smooth" data-material="river">
+              <canvas id="well-canvas"></canvas>
+            </div>
+          </div>
+          <button class="begin-button" type="button" data-action="cast-stone">
+            <span>投入水中</span><span class="button-arrow" aria-hidden="true">↓</span>
+          </button>
+          <p class="well-note">深呼吸，這份心意已被好好接住。</p>
+        </div>
+      </section>
+
+      <section class="scene flow-scene" id="complete" aria-labelledby="complete-title" aria-hidden="true">
+        <div class="flow-page flow-page--centered completion-page">
+          <p class="eyebrow"><span></span> 05 / 寄託完成</p>
+          <h2 id="complete-title" tabindex="-1">謝謝你，將心意交給水。</h2>
+          <p class="completion-copy">願它在安靜的地方，慢慢找到自己的答案。</p>
+          <div class="completion-stone drawing-stone" data-shape="smooth" data-material="river" aria-hidden="true">
+            <canvas id="complete-canvas"></canvas>
+          </div>
+          <p class="local-note">目前進度僅暫存在這個瀏覽器分頁，尚未同步至展場或收藏館。</p>
+          <nav class="flow-actions flow-actions--center" aria-label="完成寄託">
+            <button class="text-button" type="button" data-action="restart">重新開始</button>
+            <button class="begin-button" type="button" data-action="return-home">
+              <span>回到首頁</span><span class="button-arrow" aria-hidden="true">↗</span>
+            </button>
+          </nav>
+        </div>
+      </section>
+
+      <p class="storage-notice" id="storage-notice" role="status" aria-live="polite" hidden></p>
+
+      <footer class="footer">
+        <span>ENTRUST</span>
+        <span>把無法掌握的，暫時交給水。</span>
+        <span>© 2026</span>
+      </footer>
+    </main>
+  </body>
+</html>

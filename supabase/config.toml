@@ -1,0 +1,10 @@
+project_id = "entrust"
+
+[functions.complete-deposit]
+verify_jwt = true
+
+[functions.submit-comment]
+verify_jwt = true
+
+[functions.get-stone-asset]
+verify_jwt = false

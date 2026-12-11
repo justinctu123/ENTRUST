@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#c7d9d8">
+    <meta name="description" content="瀏覽 ENTRUST 寄託完成並公開的石頭。">
+    <title>石頭收藏館｜寄物 ENTRUST</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/gallery.css">
+    <script type="module" src="/gallery.js"></script>
+  </head>
+  <body class="gallery-body">
+    <div class="water" aria-hidden="true">
+      <span class="water__glow"></span>
+      <span class="water__ripple water__ripple--one"></span>
+      <span class="water__ripple water__ripple--two"></span>
+    </div>
+
+    <main class="gallery-shell">
+      <header class="gallery-masthead">
+        <a class="wordmark" href="/index.html" aria-label="回到寄物首頁">寄物<span>ENTRUST</span></a>
+        <nav class="gallery-masthead-links" aria-label="網站導覽">
+          <a class="gallery-home-link" href="/admin.html">創作者入口</a>
+          <a class="gallery-home-link" href="/index.html">回到寄託首頁 <span aria-hidden="true">↗</span></a>
+        </nav>
+      </header>
+
+      <section class="gallery-intro" aria-labelledby="gallery-title">
+        <p class="eyebrow"><span></span> 一座收放心意的地方</p>
+        <h1 id="gallery-title">石頭收藏館</h1>
+        <p>每一顆石頭，都曾替某個無法掌握的心願停留。</p>
+      </section>
+
+      <section class="gallery-content" aria-label="公開石頭">
+        <form class="gallery-filters" id="gallery-filters">
+          <label class="gallery-search">
+            <span>搜尋</span>
+            <input name="search" type="search" placeholder="名稱、文字或標籤" autocomplete="off">
+          </label>
+          <label>
+            <span>形狀</span>
+            <select name="shape">
+              <option value="">全部形狀</option>
+              <option value="smooth">圓潤</option>
+              <option value="angular">稜角</option>
+              <option value="flat">扁平</option>
+            </select>
+          </label>
+          <label>
+            <span>質地</span>
+            <select name="material">
+              <option value="">全部質地</option>
+              <option value="river">溪石・霧灰</option>
+              <option value="sand">砂岩・暖米</option>
+              <option value="slate">頁岩・深墨</option>
+            </select>
+          </label>
+          <label>
+            <span>分類</span>
+            <select name="category" id="category-filter">
+              <option value="">全部分類</option>
+            </select>
+          </label>
+        </form>
+
+        <div class="gallery-result-bar">
+          <p id="gallery-status" role="status" aria-live="polite">正在讀取收藏館……</p>
+          <p id="gallery-count" class="gallery-count"></p>
+        </div>
+        <div class="gallery-grid" id="gallery-grid"></div>
+        <nav class="gallery-pagination" id="gallery-pagination" aria-label="收藏館頁碼" hidden>
+          <button type="button" class="text-button" id="page-previous">上一頁</button>
+          <span id="page-label"></span>
+          <button type="button" class="text-button" id="page-next">下一頁</button>
+        </nav>
+      </section>
+
+      <footer class="gallery-footer">
+        <span>ENTRUST</span>
+        <span>每一份心意，都值得被溫柔對待。</span>
+      </footer>
+    </main>
+
+    <dialog class="stone-dialog" id="stone-dialog" aria-labelledby="stone-detail-title">
+      <button class="dialog-close" id="dialog-close" type="button" aria-label="關閉石頭詳細資料">×</button>
+      <div class="stone-detail-layout">
+        <div class="stone-detail-visual" id="stone-detail-visual">
+          <img id="stone-detail-image" alt="">
+        </div>
+        <div class="stone-detail-copy">
+          <p class="eyebrow"><span></span> 一顆被公開的寄託</p>
+          <h2 id="stone-detail-title"></h2>
+          <p class="stone-detail-meta" id="stone-detail-meta"></p>
+          <p class="stone-public-text" id="stone-public-text"></p>
+          <div class="stone-detail-tags" id="stone-detail-tags"></div>
+        </div>
+      </div>
+      <section class="stone-comments" aria-labelledby="comments-title">
+        <h3 id="comments-title">留下的回聲</h3>
+        <p id="comments-status" class="comments-status" role="status" aria-live="polite">正在讀取留言……</p>
+        <div id="comments-list" class="comments-list"></div>
+      </section>
+    </dialog>
+  </body>
+</html>
