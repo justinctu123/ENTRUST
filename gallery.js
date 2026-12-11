@@ -3,12 +3,12 @@ import { supabase } from "./supabaseClient.js";
 const PAGE_SIZE = 24;
 const SHAPE_LABELS = { smooth: "圓潤", angular: "稜角", flat: "扁平" };
 const MATERIAL_LABELS = { river: "溪石・霧灰", sand: "砂岩・暖米", slate: "頁岩・深墨" };
+const COLOR_LABELS = { river: "霧灰", sand: "暖米", slate: "深墨" };
 
 const filters = document.getElementById("gallery-filters");
 const searchInput = filters.elements.search;
 const shapeFilter = filters.elements.shape;
-const materialFilter = filters.elements.material;
-const categoryFilter = document.getElementById("category-filter");
+const colorFilter = filters.elements.color;
 const status = document.getElementById("gallery-status");
 const count = document.getElementById("gallery-count");
 const grid = document.getElementById("gallery-grid");
@@ -23,7 +23,6 @@ const commentsStatus = document.getElementById("comments-status");
 const commentsList = document.getElementById("comments-list");
 
 let stones = [];
-let categoriesByStone = new Map();
 let signedUrls = new Map();
 let currentPage = 0;
 let imageObserver;
@@ -48,13 +47,11 @@ function showEmptyState(title, message) {
 function currentResults() {
   const query = searchInput.value.trim().toLocaleLowerCase();
   const shape = shapeFilter.value;
-  const material = materialFilter.value;
-  const category = categoryFilter.value;
+  const color = colorFilter.value;
 
   return stones.filter((stone) => {
     if (shape && stone.shape_key !== shape) return false;
-    if (material && stone.material_key !== material) return false;
-    if (category && !(categoriesByStone.get(stone.id) || []).includes(category)) return false;
+    if (color && stone.material_key !== color) return false;
     if (!query) return true;
 
     const searchable = [
@@ -63,6 +60,7 @@ function currentResults() {
       ...(Array.isArray(stone.tags) ? stone.tags : []),
       SHAPE_LABELS[stone.shape_key],
       MATERIAL_LABELS[stone.material_key],
+      COLOR_LABELS[stone.material_key],
     ].filter(Boolean).join(" ").toLocaleLowerCase();
     return searchable.includes(query);
   });
@@ -174,50 +172,18 @@ function renderGallery() {
   for (const { image } of cards) imageObserver.observe(image);
 }
 
-function addCategoryOptions(categories) {
-  for (const category of categories) {
-    const option = document.createElement("option");
-    option.value = category.id;
-    option.textContent = category.name;
-    categoryFilter.append(option);
-  }
-}
-
 async function loadGallery() {
   status.textContent = "正在讀取收藏館……";
   try {
-    const [stoneResult, categoryResult] = await Promise.all([
-      supabase
-        .from("stones")
-        .select("id, shape_key, material_key, title, public_text, tags, completed_at")
-        .eq("gallery_visibility", "public")
-        .order("completed_at", { ascending: false })
-        .limit(200),
-      supabase
-        .from("categories")
-        .select("id, name")
-        .eq("is_active", true)
-        .order("sort_order", { ascending: true }),
-    ]);
+    const stoneResult = await supabase
+      .from("stones")
+      .select("id, shape_key, material_key, title, public_text, tags, completed_at")
+      .eq("gallery_visibility", "public")
+      .order("completed_at", { ascending: false })
+      .limit(200);
 
     if (stoneResult.error) throw stoneResult.error;
-    if (categoryResult.error) throw categoryResult.error;
     stones = stoneResult.data || [];
-    addCategoryOptions(categoryResult.data || []);
-
-    if (stones.length) {
-      const { data, error } = await supabase
-        .from("stone_categories")
-        .select("stone_id, category_id")
-        .in("stone_id", stones.map((stone) => stone.id));
-      if (error) throw error;
-      categoriesByStone = new Map();
-      for (const relation of data || []) {
-        const categoryIds = categoriesByStone.get(relation.stone_id) || [];
-        categoryIds.push(relation.category_id);
-        categoriesByStone.set(relation.stone_id, categoryIds);
-      }
-    }
 
     status.textContent = "只呈現已完成寄託並公開的石頭。";
     renderGallery();

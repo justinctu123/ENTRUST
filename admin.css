@@ -191,9 +191,13 @@
 
 .admin-list-filters {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 120px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-top: 16px;
+}
+
+.admin-list-filters label:first-child {
+  grid-column: 1 / -1;
 }
 
 .admin-list-filters input,
@@ -201,6 +205,39 @@
   min-height: 39px;
   padding: 8px 10px;
   font-size: 11px;
+}
+
+.admin-selection-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.admin-selection-toolbar > span {
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.admin-selection-toolbar .admin-checkbox {
+  min-height: 34px;
+  gap: 7px;
+  font-size: 10px;
+}
+
+.admin-selection-toolbar .admin-delete-button {
+  padding: 8px 10px;
+}
+
+.admin-selection-toolbar .admin-delete-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.admin-bulk-status:empty {
+  display: none;
 }
 
 .admin-list-status {
@@ -217,23 +254,52 @@
 
 .admin-stone-item {
   display: grid;
-  grid-template-columns: 58px minmax(0, 1fr) auto;
+  grid-template-columns: 18px minmax(0, 1fr);
   align-items: center;
-  gap: 11px;
-  width: 100%;
+  gap: 8px;
   padding: 9px;
   border: 1px solid transparent;
   border-radius: 13px;
   background: rgb(255 255 255 / 48%);
   color: var(--ink);
+}
+
+.admin-stone-item[data-selected="true"] {
+  border-color: rgb(40 116 184 / 35%);
+  background: rgb(255 255 255 / 76%);
+}
+
+.admin-stone-item > input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.admin-stone-open {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.admin-stone-item:hover,
-.admin-stone-item[aria-pressed="true"] {
-  border-color: rgb(40 116 184 / 35%);
-  background: rgb(255 255 255 / 76%);
+.admin-stone-open:hover,
+.admin-stone-open[aria-pressed="true"] {
+  color: var(--accent-dark);
+}
+
+.admin-stone-open:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .admin-stone-thumb {
@@ -493,6 +559,18 @@
 
   .admin-list-filters {
     grid-template-columns: 1fr;
+  }
+
+  .admin-list-filters label:first-child {
+    grid-column: auto;
+  }
+
+  .admin-selection-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .admin-selection-toolbar .admin-checkbox {
+    grid-column: 1 / -1;
   }
 
   .admin-editor-options {

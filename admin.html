@@ -105,7 +105,36 @@
                   <option value="public">公開</option>
                 </select>
               </label>
+              <label>
+                <span class="visually-hidden">依形狀篩選</span>
+                <select id="admin-shape-filter">
+                  <option value="">全部形狀</option>
+                  <option value="smooth">圓潤</option>
+                  <option value="angular">稜角</option>
+                  <option value="flat">扁平</option>
+                </select>
+              </label>
+              <label>
+                <span class="visually-hidden">依顏色篩選</span>
+                <select id="admin-color-filter">
+                  <option value="">全部顏色</option>
+                  <option value="river">霧灰</option>
+                  <option value="sand">暖米</option>
+                  <option value="slate">深墨</option>
+                </select>
+              </label>
             </div>
+            <div class="admin-selection-toolbar">
+              <label class="admin-checkbox">
+                <input id="admin-select-visible" type="checkbox">
+                <span>全選目前顯示</span>
+              </label>
+              <span id="admin-selected-count">已選 0 顆</span>
+              <button class="admin-delete-button" id="admin-bulk-delete-button" type="button" disabled>
+                批量刪除
+              </button>
+            </div>
+            <p class="admin-list-status admin-bulk-status" id="admin-bulk-delete-status" role="status" aria-live="polite"></p>
             <p class="admin-list-status" id="stone-list-status" role="status" aria-live="polite"></p>
             <div class="admin-stone-list" id="admin-stone-list"></div>
           </aside>
