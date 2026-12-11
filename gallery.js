@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient.js";
+import { countCharacters, findBlockedTerm } from "./supabase/functions/_shared/comment-rules.ts";
 
 const PAGE_SIZE = 24;
 const SHAPE_LABELS = { smooth: "圓潤", angular: "稜角", flat: "扁平" };
@@ -21,11 +22,34 @@ const dialogImage = document.getElementById("stone-detail-image");
 const dialogVisual = document.getElementById("stone-detail-visual");
 const commentsStatus = document.getElementById("comments-status");
 const commentsList = document.getElementById("comments-list");
+const commentForm = document.getElementById("comment-form");
+const commentBodyInput = document.getElementById("comment-body");
+const commentBodyError = document.getElementById("comment-body-error");
+const commentCharacterCount = document.getElementById("comment-character-count");
+const commentFormStatus = document.getElementById("comment-form-status");
+const commentSubmitButton = document.getElementById("comment-open-name");
+const commentNameDialog = document.getElementById("comment-name-dialog");
+const commentNameForm = document.getElementById("comment-name-form");
+const commentNameInput = document.getElementById("comment-author-name");
+const commentNameError = document.getElementById("comment-name-error");
+const commentNameCharacterCount = document.getElementById("comment-name-character-count");
+const commentNameSubmitButton = document.getElementById("comment-submit-name");
+const commentCaptcha = document.getElementById("comment-captcha");
 
 let stones = [];
 let signedUrls = new Map();
 let currentPage = 0;
 let imageObserver;
+let currentStoneId = null;
+let commentSettings = null;
+let blockedTerms = [];
+let captchaToken = "";
+let captchaWidgetId = null;
+let captchaLoadPromise = null;
+let pendingCommentBody = "";
+let discardPendingComment = false;
+let commentSubmissionInProgress = false;
+const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() || "";
 
 function textElement(tag, className, text) {
   const element = document.createElement(tag);
@@ -199,13 +223,21 @@ async function loadComments(stoneId) {
   commentsStatus.textContent = "正在讀取留言……";
   commentsList.replaceChildren();
 
-  const { data, error } = await supabase
-    .from("comments")
-    .select("author_name, body, created_at")
-    .eq("stone_id", stoneId)
-    .eq("moderation_status", "approved")
-    .order("created_at", { ascending: true })
-    .limit(100);
+  let data;
+  let error;
+  try {
+    ({ data, error } = await supabase
+      .from("comments")
+      .select("author_name, body, created_at")
+      .eq("stone_id", stoneId)
+      .eq("moderation_status", "approved")
+      .order("created_at", { ascending: true })
+      .limit(100));
+  } catch (requestError) {
+    console.error("Could not request approved stone comments.", requestError);
+    commentsStatus.textContent = "留言目前無法載入。";
+    return;
+  }
 
   if (error) {
     console.error("Could not load approved stone comments.", error);
@@ -223,16 +255,219 @@ async function loadComments(stoneId) {
     const article = document.createElement("article");
     article.className = "comment-item";
     const header = document.createElement("header");
-    header.append(
-      textElement("span", "", comment.author_name),
-      textElement("time", "", new Date(comment.created_at).toLocaleDateString("zh-Hant")),
-    );
+    const timeControl = document.createElement("div");
+    timeControl.className = "comment-time-control";
+    const timeButton = textElement("button", "comment-time-button", "查看時間");
+    timeButton.type = "button";
+    timeButton.setAttribute("aria-expanded", "false");
+    const time = textElement("time", "comment-time-value", "");
+    time.dateTime = comment.created_at;
+    time.textContent = new Intl.DateTimeFormat("zh-Hant", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(comment.created_at));
+    time.hidden = true;
+    timeButton.addEventListener("click", () => {
+      time.hidden = !time.hidden;
+      timeButton.textContent = time.hidden ? "查看時間" : "收起時間";
+      timeButton.setAttribute("aria-expanded", String(!time.hidden));
+    });
+    timeControl.append(timeButton, time);
+    header.append(textElement("span", "", comment.author_name), timeControl);
     article.append(header, textElement("p", "", comment.body));
     commentsList.append(article);
   }
 }
 
+async function loadCommentSettings() {
+  try {
+    const [settingsResult, termsResult] = await Promise.all([
+      supabase
+        .from("comment_settings")
+        .select("comment_max_length, author_name_max_length, blocked_prompt")
+        .eq("singleton_id", true)
+        .maybeSingle(),
+      supabase.from("comment_filter_terms").select("term"),
+    ]);
+
+    if (settingsResult.error) throw settingsResult.error;
+    if (termsResult.error) throw termsResult.error;
+    if (!settingsResult.data) throw new Error("留言設定尚未建立。");
+
+    commentSettings = settingsResult.data;
+    blockedTerms = (termsResult.data || []).map((item) => item.term);
+    updateCommentInput();
+    updateCommentNameInput();
+    if (!turnstileSiteKey) {
+      commentFormStatus.textContent = "留言安全驗證尚未設定，暫時無法送出。";
+    }
+  } catch (error) {
+    console.error("Could not load comment settings.", error);
+    commentFormStatus.textContent = "留言設定目前無法載入，請稍後再試。";
+  }
+}
+
+function updateCommentInput() {
+  const body = commentBodyInput.value.trim();
+  const length = countCharacters(body);
+  const blocked = findBlockedTerm(body, blockedTerms);
+  const maximum = commentSettings?.comment_max_length;
+  const error = blocked
+    ? commentSettings?.blocked_prompt
+    : maximum && length > maximum
+      ? `留言不得超過 ${maximum} 個字元。`
+      : "";
+
+  commentCharacterCount.textContent =
+    `${length} / ${commentSettings?.comment_max_length ?? "—"}`;
+  commentBodyError.textContent = error;
+  commentBodyError.hidden = !error;
+  commentSubmitButton.disabled =
+    !commentSettings || !turnstileSiteKey || !body || Boolean(error) || commentSubmissionInProgress;
+}
+
+function updateCommentNameInput() {
+  const name = commentNameInput.value.trim();
+  const length = countCharacters(name);
+  const blocked = findBlockedTerm(name, blockedTerms);
+  const maximum = commentSettings?.author_name_max_length;
+  const error = blocked
+    ? commentSettings?.blocked_prompt
+    : maximum && length > maximum
+      ? `署名不得超過 ${maximum} 個字元。`
+      : "";
+
+  commentNameCharacterCount.textContent =
+    `${length} / ${commentSettings?.author_name_max_length ?? "—"}`;
+  commentNameError.textContent = error;
+  commentNameError.hidden = !error;
+  commentNameSubmitButton.disabled =
+    !commentSettings || Boolean(error) || commentSubmissionInProgress;
+}
+
+function loadTurnstileApi() {
+  if (window.turnstile) return Promise.resolve(window.turnstile);
+  if (captchaLoadPromise) return captchaLoadPromise;
+
+  captchaLoadPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      if (window.turnstile) resolve(window.turnstile);
+      else {
+        captchaLoadPromise = null;
+        reject(new Error("Turnstile script loaded without its API."));
+      }
+    };
+    script.onerror = () => {
+      captchaLoadPromise = null;
+      reject(new Error("Turnstile script could not be loaded."));
+    };
+    document.head.append(script);
+  });
+  return captchaLoadPromise;
+}
+
+async function initializeTurnstile() {
+  if (!turnstileSiteKey) return;
+  try {
+    const turnstile = await loadTurnstileApi();
+    if (captchaWidgetId !== null) return;
+    captchaWidgetId = turnstile.render(commentCaptcha, {
+      sitekey: turnstileSiteKey,
+      size: window.matchMedia("(max-width: 420px)").matches ? "compact" : "normal",
+      callback: (token) => {
+        captchaToken = token;
+        commentFormStatus.textContent = "";
+        commentFormStatus.dataset.error = "false";
+      },
+      "expired-callback": () => {
+        captchaToken = "";
+        commentFormStatus.textContent = "驗證已逾期，請重新完成驗證。";
+      },
+      "error-callback": () => {
+        captchaToken = "";
+        commentFormStatus.textContent = "防濫用驗證無法使用，請稍後再試。";
+      },
+    });
+  } catch (error) {
+    console.error("Could not initialize Turnstile.", error);
+    commentFormStatus.textContent = "防濫用驗證目前無法載入，請稍後再試。";
+  }
+}
+
+function resetTurnstile() {
+  captchaToken = "";
+  if (captchaWidgetId !== null && window.turnstile) {
+    window.turnstile.reset(captchaWidgetId);
+  }
+}
+
+async function getSubmissionErrorMessage(error) {
+  const response = error?.context;
+  if (response instanceof Response) {
+    try {
+      const payload = await response.clone().json();
+      if (typeof payload?.error === "string") return payload.error;
+    } catch (parseError) {
+      console.error("Could not read the comment error response.", parseError);
+    }
+  }
+  return error instanceof Error ? error.message : "留言未能送出，請稍後再試。";
+}
+
+async function submitComment(authorName) {
+  commentSubmissionInProgress = true;
+  commentFormStatus.textContent = "正在送出留言……";
+  updateCommentInput();
+  updateCommentNameInput();
+
+  try {
+    const { data, error } = await supabase.functions.invoke("submit-comment", {
+      body: {
+        stoneId: currentStoneId,
+        authorName,
+        body: pendingCommentBody,
+        captchaToken,
+      },
+    });
+    if (error) throw new Error(await getSubmissionErrorMessage(error));
+    if (!data?.comment?.id || data.comment.moderation_status !== "approved") {
+      throw new Error("留言服務未回傳有效的公開留言。");
+    }
+
+    discardPendingComment = false;
+    pendingCommentBody = "";
+    commentNameDialog.close();
+    commentForm.reset();
+    commentNameForm.reset();
+    commentFormStatus.textContent = "留言已公開，謝謝你留下回聲。";
+    commentNameError.textContent = "";
+    commentNameError.hidden = true;
+    await loadComments(currentStoneId);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "留言未能送出，請稍後再試。";
+    commentNameError.textContent = "";
+    commentNameError.hidden = true;
+    commentFormStatus.textContent = message;
+    commentFormStatus.dataset.error = String(message === commentSettings?.blocked_prompt);
+    discardPendingComment = false;
+    commentNameDialog.close();
+  } finally {
+    commentSubmissionInProgress = false;
+    resetTurnstile();
+    updateCommentInput();
+    updateCommentNameInput();
+  }
+}
+
 function openStoneDetails(stone) {
+  currentStoneId = stone.id;
   document.getElementById("stone-detail-title").textContent = stone.title;
   document.getElementById("stone-detail-meta").textContent =
     `${SHAPE_LABELS[stone.shape_key] || "石頭"} ・ ${MATERIAL_LABELS[stone.material_key] || "未知質地"} ・ ${new Date(stone.completed_at).toLocaleDateString("zh-Hant")}`;
@@ -250,7 +485,20 @@ function openStoneDetails(stone) {
     tags.append(textElement("span", "stone-tag", tag));
   }
 
+  commentForm.reset();
+  commentNameForm.reset();
+  commentFormStatus.textContent = !turnstileSiteKey
+    ? "留言安全驗證尚未設定，暫時無法送出。"
+    : !commentSettings
+      ? "留言設定目前無法載入，請稍後再試。"
+      : "";
+  commentFormStatus.dataset.error = "false";
+  commentBodyError.hidden = true;
+  commentNameError.hidden = true;
+  updateCommentInput();
+  updateCommentNameInput();
   dialog.showModal();
+  initializeTurnstile();
   getPreviewUrl(stone.id)
     .then((url) => {
       if (dialog.open) dialogImage.src = url;
@@ -261,6 +509,58 @@ function openStoneDetails(stone) {
     });
   loadComments(stone.id);
 }
+
+commentForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  updateCommentInput();
+  if (!commentSettings || !turnstileSiteKey) {
+    commentFormStatus.textContent = "留言服務目前尚未完成設定，請稍後再試。";
+    return;
+  }
+  if (!captchaToken) {
+    commentFormStatus.textContent = "請先完成防濫用驗證。";
+    return;
+  }
+  if (commentBodyError.textContent || !commentBodyInput.value.trim()) return;
+
+  pendingCommentBody = commentBodyInput.value.trim();
+  discardPendingComment = true;
+  commentNameError.textContent = "";
+  commentNameError.hidden = true;
+  updateCommentNameInput();
+  commentFormStatus.textContent = "";
+  commentNameDialog.showModal();
+});
+
+commentNameForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  updateCommentNameInput();
+  if (commentNameError.textContent) return;
+
+  discardPendingComment = false;
+  await submitComment(commentNameInput.value.trim());
+});
+
+document.getElementById("comment-cancel-name").addEventListener("click", () => {
+  discardPendingComment = true;
+  commentNameDialog.close();
+});
+
+commentNameDialog.addEventListener("cancel", () => {
+  discardPendingComment = true;
+});
+commentNameDialog.addEventListener("close", () => {
+  if (!discardPendingComment) return;
+  pendingCommentBody = "";
+  commentForm.reset();
+  resetTurnstile();
+  updateCommentInput();
+});
+commentBodyInput.addEventListener("input", () => {
+  commentFormStatus.dataset.error = "false";
+  updateCommentInput();
+});
+commentNameInput.addEventListener("input", updateCommentNameInput);
 
 filters.addEventListener("input", () => {
   currentPage = 0;
@@ -284,3 +584,4 @@ dialog.addEventListener("click", (event) => {
 });
 
 loadGallery();
+loadCommentSettings();

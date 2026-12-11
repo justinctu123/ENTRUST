@@ -88,7 +88,7 @@ export async function completeDeposit({ shape, material, strokes, title, publicT
   });
 
   if (error) throw error;
-  if (typeof data?.stone?.id !== "string") {
+  if (typeof data?.stone?.id !== "string" || typeof data?.stone?.title !== "string") {
     throw new Error("寄託服務未回傳有效的石頭資料。");
   }
 

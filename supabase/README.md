@@ -8,6 +8,10 @@ This folder contains the database schema and Edge Functions for ENTRUST. The fou
 
 Apply new database migrations with `supabase db push`, and deploy changed Edge Functions with `supabase functions deploy <function-name>` from the project root.
 
+When a deposit has no title, `complete-deposit` assigns the next three-digit number using `next_unnamed_stone_title()`. Apply `20261212013000_unnamed_stone_numbering.sql` and deploy the updated `complete-deposit` function together.
+
+`20261212020000_comment_experience.sql` adds the shared comment limits, filter terms, and random-alias list. Apply it and deploy the updated `submit-comment` function before enabling comment submissions.
+
 New Auth accounts receive the `member` role. Promote creator and exhibition accounts only through a trusted Supabase SQL session or backend process; never accept role changes from browser-submitted user metadata.
 
 ```sql
@@ -29,19 +33,19 @@ Set these function secrets before deployment:
 - `TURNSTILE_SECRET_KEY`: Cloudflare Turnstile secret required by `submit-comment`.
 - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`: Supabase project URL and server-only service key, normally provided by the Supabase Edge Function runtime. Keep the service key exclusively on the server.
 
-`complete-deposit` and `get-stone-asset` are deployed. `submit-comment` is not deployed yet; configure `TURNSTILE_SECRET_KEY` first. The comment form must also provide a Turnstile token. The asset function issues short-lived signed URLs only for public previews or assets available to an authorized creator/display device.
+`complete-deposit` and `get-stone-asset` are deployed. `submit-comment` is not deployed yet; apply the comment migration and configure `TURNSTILE_SECRET_KEY` before deploying it. The browser also needs the public Turnstile site key. The function publishes valid comments immediately, uses the database-managed limits and filter terms, and keeps the five-submissions-per-15-minutes limit. The asset function issues short-lived signed URLs only for public previews or assets available to an authorized creator/display device.
 
-`get-stone-asset` intentionally does not require a JWT at the API gateway so public gallery visitors do not need anonymous Auth accounts. The function itself enforces visibility: public callers can request only published preview images; drawing files remain creator-only, and exhibition-device access requires a valid role-bearing JWT. Requests are rate limited.
+`submit-comment` and `get-stone-asset` intentionally do not require a JWT at the API gateway so public gallery visitors do not need anonymous Auth accounts. `submit-comment` still checks the exact `SITE_ORIGIN`, Turnstile, the rate limit, and that the target stone is public before writing. `get-stone-asset` enforces visibility: public callers can request only published preview images; drawing files remain creator-only, and exhibition-device access requires a valid role-bearing JWT. Requests are rate limited.
 
 ## Function request shapes
 
 - `complete-deposit`: `shapeKey`, `materialKey`, `imageType`, `imageBase64`, optional `drawingData`, `title`, `description`, `publicText`, and `galleryVisibility`. The image is limited to PNG/WebP and 3 MB. Visibility defaults to public; creators can hide a stone later in the admin interface.
-- `submit-comment`: `stoneId`, `authorName`, `body`, and a verified `captchaToken`. New comments enter moderation as `pending`.
+- `submit-comment`: `stoneId`, optional `authorName`, `body`, and a verified `captchaToken`. Blank names are randomly selected from `comment_aliases`; accepted comments are immediately `approved`.
 - `get-stone-asset`: `stoneId` and optional `assetType` (`preview` or creator-only `drawing`). Successful responses contain a signed URL valid for two minutes.
 
 ## Browser development
 
-The site uses Vite to load only the public `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from the ignored `.env.local` file. Never add a service-role or other secret key to a `VITE_` variable. Install dependencies with `npm install`, then run `npm run dev`; the configured origin is `http://127.0.0.1:5500`.
+The site uses Vite to load the public `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_TURNSTILE_SITE_KEY` from the ignored `.env.local` file. Never add a service-role or other secret key to a `VITE_` variable. Install dependencies with `npm install`, then run `npm run dev`; the configured origin is `http://127.0.0.1:5500`.
 
 ## Public deployment
 
@@ -51,6 +55,7 @@ Set these site environment variables in Netlify before deploying:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
+- `VITE_TURNSTILE_SITE_KEY`
 
 The publishable key is intended for browser use. Never set the Supabase service-role key in Netlify's `VITE_` variables or commit `.env.local`.
 
@@ -62,4 +67,4 @@ The creator interface is available at `/admin.html` and does not provide public 
 
 ## Current integration boundary
 
-The deposit flow lets authors add a required public title and optional public description before confirmation; unfinished artwork and author text remain in `sessionStorage`. The responsive public gallery is available at `/gallery.html`. It reads only published stones through RLS, supports search and shape/color filters, requests short-lived signed previews, and displays approved comments. Color filters map to the existing stone material palettes. The exhibition page is available at `/exhibition.html`; it displays only public stones with `display_enabled = true`, retrieves previews through `get-stone-asset`, and does not add synthetic demo stones. While open, it refreshes the eligible stone list every 30 seconds; newly eligible stones enter from the center with a ripple and particle effect. Its `window.entrustExhibition` API exposes normalized-coordinate `applyExternalForce` and `setStoneMotion` methods for future integrations; it does not open a WebSocket or connect to TouchDesigner. Hidden stones still require an authenticated `display_device` session and are not exposed by the public exhibition page. The creator interface can inspect and filter stones by shape and color, edit descriptive fields, set gallery/display visibility, and delete one or multiple selected stones. Stone deletion also removes associated comments and favorites through database cascades and then removes the artwork files from Storage. Comment moderation/submission, category management, favorites, and TouchDesigner synchronization remain subsequent integration work. Only completed deposits are uploaded.
+The deposit flow lets authors add an optional public title and description before confirmation; unfinished artwork and author text remain in `sessionStorage`. The responsive public gallery is available at `/gallery.html`. It reads only published stones through RLS, supports search and shape/color filters, requests short-lived signed previews, and displays approved comments oldest first. Visitors can submit plain-text comments with a Turnstile check, an optional name, and a time-limited rate limit; blank names use the shared random-alias list. Comment length limits, filter terms, and the warning text are shared across the site and editable by creators. The creator interface also supports hiding/restoring or deleting comments. These comment features require the comment migration, deployed function, and Turnstile environment variables described above. Color filters map to the existing stone material palettes. The exhibition page is available at `/exhibition.html`; it displays only public stones with `display_enabled = true`, retrieves previews through `get-stone-asset`, and does not add synthetic demo stones. While open, it refreshes the eligible stone list every 30 seconds; newly eligible stones enter from the center with a ripple and particle effect. Its `window.entrustExhibition` API exposes normalized-coordinate `applyExternalForce` and `setStoneMotion` methods for future integrations; it does not open a WebSocket or connect to TouchDesigner. Hidden stones still require an authenticated `display_device` session and are not exposed by the public exhibition page. The creator interface can inspect and filter stones by shape and color, edit descriptive fields, set gallery/display visibility, and delete one or multiple selected stones. Stone deletion also removes associated comments and favorites through database cascades and then removes the artwork files from Storage. Category management, favorites, and TouchDesigner synchronization remain subsequent integration work. Only completed deposits are uploaded.

@@ -95,7 +95,36 @@
         <h3 id="comments-title">留下的回聲</h3>
         <p id="comments-status" class="comments-status" role="status" aria-live="polite">正在讀取留言……</p>
         <div id="comments-list" class="comments-list"></div>
+        <form id="comment-form" class="comment-form">
+          <label for="comment-body">寫下一句回聲</label>
+          <textarea id="comment-body" name="body" rows="3" required></textarea>
+          <div class="comment-form-meta">
+            <p id="comment-body-error" class="comment-error" role="alert" hidden></p>
+            <span id="comment-character-count">0 / 50</span>
+          </div>
+          <div id="comment-captcha" class="comment-captcha" aria-label="防濫用驗證"></div>
+          <p id="comment-form-status" class="comment-form-status" role="status" aria-live="polite"></p>
+          <button id="comment-open-name" class="text-button" type="submit" disabled>送出留言</button>
+        </form>
       </section>
+    </dialog>
+
+    <dialog class="comment-name-dialog" id="comment-name-dialog" aria-labelledby="comment-name-title">
+      <form id="comment-name-form">
+        <p class="eyebrow"><span></span> 留言署名</p>
+        <h2 id="comment-name-title">為這句回聲留下名字</h2>
+        <p class="comment-name-hint">可以留白，系統會替你抽選一個署名；按取消則不送出留言。</p>
+        <label for="comment-author-name">署名（選填）</label>
+        <input id="comment-author-name" name="authorName" type="text" autocomplete="nickname">
+        <p id="comment-name-error" class="comment-error" role="alert" hidden></p>
+        <span id="comment-name-character-count">0 / 6</span>
+        <div class="comment-name-actions">
+          <button id="comment-cancel-name" class="text-button" type="button">取消</button>
+          <button id="comment-submit-name" class="begin-button" type="submit">
+            <span>公開留言</span>
+          </button>
+        </div>
+      </form>
     </dialog>
   </body>
 </html>

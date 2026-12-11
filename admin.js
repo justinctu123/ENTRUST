@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient.js";
+import { countCharacters } from "./supabase/functions/_shared/comment-rules.ts";
 
 const loginPanel = document.getElementById("admin-login-panel");
 const loginForm = document.getElementById("admin-login-form");
@@ -32,6 +33,18 @@ const previewImage = document.getElementById("admin-preview-image");
 const saveButton = document.getElementById("admin-save-button");
 const saveStatus = document.getElementById("admin-save-status");
 const deleteButton = document.getElementById("admin-delete-button");
+const commentSettingsForm = document.getElementById("comment-settings-form");
+const commentSettingsSaveButton = document.getElementById("comment-settings-save");
+const commentSettingsStatus = document.getElementById("comment-settings-status");
+const commentTermAddForm = document.getElementById("comment-term-add-form");
+const commentTermsList = document.getElementById("comment-terms-list");
+const commentTermsStatus = document.getElementById("comment-terms-status");
+const commentAliasAddForm = document.getElementById("comment-alias-add-form");
+const commentAliasesList = document.getElementById("comment-aliases-list");
+const commentAliasesStatus = document.getElementById("comment-aliases-status");
+const commentAdminStatusFilter = document.getElementById("comment-admin-status-filter");
+const adminCommentsList = document.getElementById("admin-comments-list");
+const adminCommentsStatus = document.getElementById("admin-comments-status");
 
 const SHAPE_LABELS = { smooth: "圓潤", angular: "稜角", flat: "扁平" };
 const MATERIAL_LABELS = { river: "溪石・霧灰", sand: "砂岩・暖米", slate: "頁岩・深墨" };
@@ -43,6 +56,11 @@ let imageObserver;
 let signedUrls = new Map();
 let passwordRecoveryInProgress = false;
 let deletionInProgress = false;
+let commentFilterTerms = [];
+let commentAliases = [];
+let adminComments = [];
+let adminCommentStoneTitles = new Map();
+let adminCommentLoadWarning = "";
 
 function setLoginMessage(message) {
   loginStatus.textContent = message;
@@ -101,6 +119,7 @@ async function loadCreator(session) {
   dashboard.hidden = false;
   document.getElementById("creator-identity").textContent = "已以創作者身分登入";
   await loadStones();
+  await loadCommentTools();
 }
 
 async function signOut() {
@@ -312,6 +331,447 @@ async function loadStones() {
   editorEmpty.hidden = false;
   renderList();
 }
+
+function adminTextElement(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  element.textContent = text;
+  return element;
+}
+
+async function loadCommentSettings() {
+  commentSettingsStatus.textContent = "正在讀取留言設定……";
+  let data;
+  let error;
+  try {
+    ({ data, error } = await supabase
+      .from("comment_settings")
+      .select("comment_max_length, author_name_max_length, blocked_prompt")
+      .eq("singleton_id", true)
+      .maybeSingle());
+  } catch (requestError) {
+    console.error("Could not request creator comment settings.", requestError);
+    commentSettingsStatus.textContent = "無法連線讀取留言設定，請稍後再試。";
+    return;
+  }
+
+  if (error || !data) {
+    console.error("Could not load creator comment settings.", error);
+    commentSettingsStatus.textContent = "無法讀取留言設定，請確認資料庫 migration 已套用。";
+    return;
+  }
+
+  commentSettingsForm.elements.comment_max_length.value = data.comment_max_length;
+  commentSettingsForm.elements.author_name_max_length.value = data.author_name_max_length;
+  commentSettingsForm.elements.blocked_prompt.value = data.blocked_prompt;
+  commentSettingsStatus.textContent = "";
+}
+
+async function loadCommentDictionaries() {
+  let termsResult;
+  let aliasesResult;
+  try {
+    [termsResult, aliasesResult] = await Promise.all([
+      supabase.from("comment_filter_terms").select("term").order("term"),
+      supabase.from("comment_aliases").select("alias").order("alias"),
+    ]);
+  } catch (requestError) {
+    console.error("Could not request creator comment dictionaries.", requestError);
+    commentTermsStatus.textContent = "無法連線讀取敏感詞清單。";
+    commentAliasesStatus.textContent = "無法連線讀取隨機署名詞庫。";
+    return false;
+  }
+
+  if (termsResult.error || aliasesResult.error) {
+    console.error("Could not load creator comment dictionaries.", termsResult.error, aliasesResult.error);
+    commentTermsStatus.textContent = "無法讀取敏感詞清單。";
+    commentAliasesStatus.textContent = "無法讀取隨機署名詞庫。";
+    return false;
+  }
+
+  commentFilterTerms = (termsResult.data || []).map((item) => item.term);
+  commentAliases = (aliasesResult.data || []).map((item) => item.alias);
+  commentTermsStatus.textContent = "";
+  commentAliasesStatus.textContent = "";
+  renderDictionaryList({
+    container: commentTermsList,
+    entries: commentFilterTerms,
+    column: "term",
+    table: "comment_filter_terms",
+    maximumLength: 80,
+    statusElement: commentTermsStatus,
+  });
+  renderDictionaryList({
+    container: commentAliasesList,
+    entries: commentAliases,
+    column: "alias",
+    table: "comment_aliases",
+    maximumLength: 40,
+    statusElement: commentAliasesStatus,
+  });
+  return true;
+}
+
+function renderDictionaryList({ container, entries, column, table, maximumLength, statusElement }) {
+  const rows = entries.map((entry) => {
+    const row = document.createElement("div");
+    row.className = "admin-dictionary-entry";
+
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = entry;
+    input.maxLength = maximumLength;
+    input.setAttribute("aria-label", column === "term" ? "敏感詞" : "隨機署名");
+    label.append(input);
+
+    const saveButton = adminTextElement("button", "", "儲存");
+    saveButton.type = "button";
+    saveButton.addEventListener("click", () => {
+      updateDictionaryEntry({
+        table,
+        column,
+        originalValue: entry,
+        newValue: input.value,
+        maximumLength,
+        statusElement,
+      });
+    });
+
+    const deleteButtonElement = adminTextElement("button", "", "刪除");
+    deleteButtonElement.type = "button";
+    deleteButtonElement.addEventListener("click", () => {
+      deleteDictionaryEntry({ table, column, value: entry, statusElement });
+    });
+
+    row.append(label, saveButton, deleteButtonElement);
+    return row;
+  });
+  container.replaceChildren(...rows);
+}
+
+async function updateDictionaryEntry({ table, column, originalValue, newValue, maximumLength, statusElement }) {
+  const normalizedValue = String(newValue).trim().normalize(column === "term" ? "NFKC" : "NFC");
+  if (!normalizedValue || countCharacters(normalizedValue) > maximumLength) {
+    statusElement.textContent = `內容不可空白，且不得超過 ${maximumLength} 個字元。`;
+    return;
+  }
+  if (normalizedValue === originalValue) {
+    statusElement.textContent = "內容沒有變更。";
+    return;
+  }
+
+  let error;
+  try {
+    ({ error } = await supabase
+      .from(table)
+      .update({ [column]: normalizedValue })
+      .eq(column, originalValue));
+  } catch (requestError) {
+    console.error("Could not request a comment dictionary update.", requestError);
+    statusElement.textContent = "無法連線儲存，請稍後再試。";
+    return;
+  }
+  if (error) {
+    console.error("Could not update a comment dictionary entry.", error);
+    statusElement.textContent = "儲存失敗，請確認內容未重複並重試。";
+    return;
+  }
+
+  if (await loadCommentDictionaries()) statusElement.textContent = "已儲存。";
+}
+
+async function deleteDictionaryEntry({ table, column, value, statusElement }) {
+  if (column === "alias" && commentAliases.length <= 1) {
+    statusElement.textContent = "請至少保留一個隨機署名。";
+    return;
+  }
+  let error;
+  try {
+    ({ error } = await supabase.from(table).delete().eq(column, value));
+  } catch (requestError) {
+    console.error("Could not request deletion of a comment dictionary entry.", requestError);
+    statusElement.textContent = "無法連線刪除，請稍後再試。";
+    return;
+  }
+  if (error) {
+    console.error("Could not delete a comment dictionary entry.", error);
+    statusElement.textContent = "刪除失敗，請確認權限與網路後重試。";
+    return;
+  }
+
+  if (await loadCommentDictionaries()) statusElement.textContent = "已刪除。";
+}
+
+async function addDictionaryEntry({ form, table, column, maximumLength, statusElement }) {
+  const value = String(new FormData(form).get(column) || "")
+    .trim()
+    .normalize(column === "term" ? "NFKC" : "NFC");
+  if (!value || countCharacters(value) > maximumLength) {
+    statusElement.textContent = `內容不可空白，且不得超過 ${maximumLength} 個字元。`;
+    return;
+  }
+
+  let error;
+  try {
+    ({ error } = await supabase.from(table).insert({ [column]: value }));
+  } catch (requestError) {
+    console.error("Could not request a comment dictionary insert.", requestError);
+    statusElement.textContent = "無法連線新增，請稍後再試。";
+    return;
+  }
+  if (error) {
+    console.error("Could not add a comment dictionary entry.", error);
+    statusElement.textContent = "新增失敗，請確認內容未重複並重試。";
+    return;
+  }
+
+  form.reset();
+  if (await loadCommentDictionaries()) statusElement.textContent = "已新增。";
+}
+
+async function loadAdminComments() {
+  adminCommentLoadWarning = "";
+  adminCommentsStatus.textContent = "正在讀取留言……";
+  adminCommentsList.replaceChildren();
+
+  let data;
+  let error;
+  try {
+    ({ data, error } = await supabase
+      .from("comments")
+      .select("id, stone_id, author_name, body, moderation_status, created_at")
+      .order("created_at", { ascending: false })
+      .limit(200));
+  } catch (requestError) {
+    console.error("Could not request creator comments.", requestError);
+    adminCommentsStatus.textContent = "無法連線讀取留言，請稍後再試。";
+    return;
+  }
+  if (error) {
+    console.error("Could not load creator comments.", error);
+    adminCommentsStatus.textContent = "無法讀取留言，請確認帳號權限與資料庫設定。";
+    return;
+  }
+
+  adminComments = data || [];
+  const stoneIds = [...new Set(adminComments.map((comment) => comment.stone_id))];
+  adminCommentStoneTitles = new Map();
+  if (stoneIds.length) {
+    let stoneRows;
+    let stonesError;
+    try {
+      ({ data: stoneRows, error: stonesError } = await supabase
+        .from("stones")
+        .select("id, title")
+        .in("id", stoneIds));
+    } catch (requestError) {
+      console.error("Could not request titles for creator comments.", requestError);
+      adminCommentLoadWarning = "石頭名稱無法連線讀取。";
+      renderAdminComments();
+      return;
+    }
+    if (stonesError) {
+      console.error("Could not load titles for creator comments.", stonesError);
+      adminCommentLoadWarning = "無法讀取石頭名稱。";
+    } else {
+      adminCommentStoneTitles = new Map((stoneRows || []).map((stone) => [stone.id, stone.title]));
+    }
+  }
+  renderAdminComments();
+}
+
+function renderAdminComments() {
+  const filter = commentAdminStatusFilter.value;
+  const visibleComments = adminComments.filter((comment) =>
+    !filter || comment.moderation_status === filter
+  );
+  const statusLabels = { approved: "公開", hidden: "已隱藏", pending: "待處理" };
+
+  if (!adminComments.length) {
+    adminCommentsStatus.textContent = adminCommentLoadWarning || "目前沒有留言。";
+    adminCommentsList.replaceChildren();
+    return;
+  }
+  if (!visibleComments.length) {
+    adminCommentsStatus.textContent = [
+      adminCommentLoadWarning,
+      "沒有符合狀態的留言。",
+    ].filter(Boolean).join(" ");
+    adminCommentsList.replaceChildren();
+    return;
+  }
+
+  const countMessage = adminComments.length === 200
+    ? "顯示最近 200 則留言。"
+    : `共 ${adminComments.length} 則留言。`;
+  adminCommentsStatus.textContent = [adminCommentLoadWarning, countMessage].filter(Boolean).join(" ");
+  const rows = visibleComments.map((comment) => {
+    const row = document.createElement("article");
+    row.className = "admin-comment-item";
+
+    const header = document.createElement("header");
+    const stoneTitle = adminCommentStoneTitles.get(comment.stone_id) || "石頭";
+    const metadata = `${stoneTitle} ・ ${statusLabels[comment.moderation_status] || comment.moderation_status} ・ ${new Date(comment.created_at).toLocaleString("zh-Hant")}`;
+    header.append(
+      adminTextElement("span", "", comment.author_name),
+      adminTextElement("span", "", metadata),
+    );
+
+    const content = adminTextElement("p", "", comment.body);
+    const actions = document.createElement("div");
+    actions.className = "admin-comment-actions";
+
+    const visibilityButton = adminTextElement(
+      "button",
+      "",
+      comment.moderation_status === "approved"
+        ? "隱藏"
+        : comment.moderation_status === "hidden"
+          ? "恢復公開"
+          : "設為公開",
+    );
+    visibilityButton.type = "button";
+    visibilityButton.addEventListener("click", () => {
+      updateCommentVisibility(comment, comment.moderation_status === "approved" ? "hidden" : "approved");
+    });
+
+    const deleteCommentButton = adminTextElement("button", "admin-delete-button", "刪除");
+    deleteCommentButton.type = "button";
+    deleteCommentButton.addEventListener("click", () => deleteAdminComment(comment));
+    actions.append(visibilityButton, deleteCommentButton);
+    row.append(header, content, actions);
+    return row;
+  });
+  adminCommentsList.replaceChildren(...rows);
+}
+
+async function updateCommentVisibility(comment, moderationStatus) {
+  let data;
+  let error;
+  try {
+    ({ data, error } = await supabase
+      .from("comments")
+      .update({ moderation_status: moderationStatus })
+      .eq("id", comment.id)
+      .select("id, moderation_status")
+      .maybeSingle());
+  } catch (requestError) {
+    console.error("Could not request comment visibility update.", requestError);
+    adminCommentsStatus.textContent = "無法連線更新留言狀態，請稍後再試。";
+    return;
+  }
+  if (error || !data) {
+    console.error("Could not update comment visibility.", error);
+    adminCommentsStatus.textContent = "留言狀態更新失敗，請確認權限後重試。";
+    return;
+  }
+
+  adminComments = adminComments.map((item) =>
+    item.id === comment.id ? { ...item, moderation_status: data.moderation_status } : item
+  );
+  renderAdminComments();
+}
+
+async function deleteAdminComment(comment) {
+  if (!window.confirm("確定永久刪除這則留言嗎？此操作無法復原。")) return;
+  let data;
+  let error;
+  try {
+    ({ data, error } = await supabase
+      .from("comments")
+      .delete()
+      .eq("id", comment.id)
+      .select("id")
+      .maybeSingle());
+  } catch (requestError) {
+    console.error("Could not request comment deletion.", requestError);
+    adminCommentsStatus.textContent = "無法連線刪除留言，請稍後再試。";
+    return;
+  }
+  if (error || !data) {
+    console.error("Could not delete creator comment.", error);
+    adminCommentsStatus.textContent = "留言刪除失敗，請確認權限後重試。";
+    return;
+  }
+
+  adminComments = adminComments.filter((item) => item.id !== comment.id);
+  renderAdminComments();
+}
+
+async function loadCommentTools() {
+  await Promise.all([loadCommentSettings(), loadCommentDictionaries(), loadAdminComments()]);
+}
+
+commentSettingsForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const commentMaximum = Number(commentSettingsForm.elements.comment_max_length.value);
+  const authorMaximum = Number(commentSettingsForm.elements.author_name_max_length.value);
+  const blockedPrompt = String(commentSettingsForm.elements.blocked_prompt.value || "").trim();
+
+  if (
+    !Number.isInteger(commentMaximum) || commentMaximum < 1 || commentMaximum > 500 ||
+    !Number.isInteger(authorMaximum) || authorMaximum < 1 || authorMaximum > 40 ||
+    !blockedPrompt || countCharacters(blockedPrompt) > 120
+  ) {
+    commentSettingsStatus.textContent = "請確認字數範圍與提示文字內容。";
+    return;
+  }
+
+  commentSettingsSaveButton.disabled = true;
+  commentSettingsStatus.textContent = "正在儲存留言設定……";
+  let data;
+  let error;
+  try {
+    ({ data, error } = await supabase
+      .from("comment_settings")
+      .update({
+        comment_max_length: commentMaximum,
+        author_name_max_length: authorMaximum,
+        blocked_prompt: blockedPrompt,
+      })
+      .eq("singleton_id", true)
+      .select("singleton_id")
+      .maybeSingle());
+  } catch (requestError) {
+    console.error("Could not request creator comment settings update.", requestError);
+    commentSettingsStatus.textContent = "無法連線儲存留言設定，請稍後再試。";
+    commentSettingsSaveButton.disabled = false;
+    return;
+  }
+  commentSettingsSaveButton.disabled = false;
+
+  if (error || !data) {
+    console.error("Could not save creator comment settings.", error);
+    commentSettingsStatus.textContent = "儲存失敗，請確認權限與資料庫設定後重試。";
+    return;
+  }
+  commentSettingsStatus.textContent = "留言設定已儲存。";
+});
+
+commentTermAddForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  addDictionaryEntry({
+    form: commentTermAddForm,
+    table: "comment_filter_terms",
+    column: "term",
+    maximumLength: 80,
+    statusElement: commentTermsStatus,
+  });
+});
+
+commentAliasAddForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  addDictionaryEntry({
+    form: commentAliasAddForm,
+    table: "comment_aliases",
+    column: "alias",
+    maximumLength: 40,
+    statusElement: commentAliasesStatus,
+  });
+});
+
+commentAdminStatusFilter.addEventListener("change", renderAdminComments);
 
 function clearEditor() {
   selectedStoneId = null;

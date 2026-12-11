@@ -80,7 +80,7 @@ Deno.serve(async (request) => {
   let publicText: string;
   let image: Uint8Array;
   try {
-    title = cleanText(body.title, 80, "未命名的石頭");
+    title = cleanText(body.title, 80);
     description = cleanText(body.description, 1200);
     publicText = cleanText(body.publicText, 500);
     image = decodeImage(body.imageBase64, body.imageType);
@@ -89,7 +89,6 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: message }, 400, cors.headers);
   }
 
-  if (!title) return jsonResponse({ error: "石頭名稱不可為空。" }, 400, cors.headers);
   if (
     body.galleryVisibility !== undefined &&
     body.galleryVisibility !== "public" &&
@@ -158,6 +157,17 @@ Deno.serve(async (request) => {
     uploadedPaths.push(drawingPath);
   }
 
+  if (!title) {
+    const { data: generatedTitle, error: titleError } = await admin.rpc("next_unnamed_stone_title");
+    if (titleError || typeof generatedTitle !== "string" || !generatedTitle) {
+      const cleanup = await storage.remove(uploadedPaths);
+      if (cleanup.error) console.error("Automatic title cleanup failed.", cleanup.error.message);
+      console.error("Automatic stone title generation failed.", titleError?.message);
+      return jsonResponse({ error: "作品編號目前無法產生，請稍後再試。" }, 503, cors.headers);
+    }
+    title = generatedTitle;
+  }
+
   const { data, error } = await admin
     .from("stones")
     .insert({
@@ -173,7 +183,7 @@ Deno.serve(async (request) => {
       display_enabled: true,
       completed_at: new Date().toISOString(),
     })
-    .select("id, completed_at, gallery_visibility")
+    .select("id, title, completed_at, gallery_visibility")
     .single();
 
   if (error) {

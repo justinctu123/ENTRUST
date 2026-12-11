@@ -4,7 +4,7 @@ project_id = "entrust"
 verify_jwt = true
 
 [functions.submit-comment]
-verify_jwt = true
+verify_jwt = false
 
 [functions.get-stone-asset]
 verify_jwt = false

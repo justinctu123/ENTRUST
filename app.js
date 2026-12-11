@@ -317,8 +317,8 @@ window.addEventListener("resize", handleCanvasResize);
 function canOpenScene(id) {
   if (["home", "next", "select"].includes(id)) return true;
   if (["draw", "author"].includes(id)) return state.started;
-  if (id === "confirm") return state.started && Boolean(state.title.trim());
-  if (id === "well") return state.started && state.confirmed && Boolean(state.title.trim());
+  if (id === "confirm") return state.started;
+  if (id === "well") return state.started && state.confirmed;
   if (id === "complete") return state.started && state.confirmed && state.finished;
   return false;
 }
@@ -342,7 +342,7 @@ function renderScene(id, { replace = false, focus = true } = {}) {
   }
 
   if (id === "confirm") {
-    confirmStoneTitle.textContent = state.title;
+    confirmStoneTitle.textContent = state.title.trim() || "將自動編號";
     confirmStoneDescription.textContent = state.publicText || "（沒有填寫作品說明）";
   }
 
@@ -499,6 +499,7 @@ document.addEventListener("click", (event) => {
           });
           state.finished = true;
           state.stoneId = stone.id;
+          state.title = stone.title;
           persistState();
           document.querySelector(".local-note").textContent =
             "石頭已保存至 ENTRUST 雲端，並公開於收藏館。";
@@ -544,12 +545,9 @@ artworkPublicTextInput.addEventListener("input", () => {
 artworkForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const title = artworkTitleInput.value.trim();
-  artworkTitleInput.setCustomValidity(title ? "" : "請輸入作品名稱。");
   if (!artworkForm.reportValidity()) {
-    artworkTitleInput.setCustomValidity("");
     return;
   }
-  artworkTitleInput.setCustomValidity("");
 
   state.title = title;
   state.publicText = artworkPublicTextInput.value.trim();

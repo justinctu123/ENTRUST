@@ -7,6 +7,7 @@ import {
   requiredEnv,
 } from "../_shared/http.ts";
 import { consumeRateLimit } from "../_shared/rate-limit.ts";
+import { countCharacters, findBlockedTerm } from "../_shared/comment-rules.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -20,7 +21,7 @@ function cleanPlainText(value: unknown, maxLength: number, fallback = "") {
   const text = value.normalize("NFC")
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
     .trim();
-  if (text.length > maxLength) throw new Error(`內容不得超過 ${maxLength} 個字元。`);
+  if (countCharacters(text) > maxLength) throw new Error(`內容不得超過 ${maxLength} 個字元。`);
   return text;
 }
 
@@ -72,7 +73,7 @@ Deno.serve(async (request) => {
   let commentBody: string;
   let captchaToken: string;
   try {
-    authorName = cleanPlainText(body.authorName, 40, "訪客");
+    authorName = cleanPlainText(body.authorName, 40);
     commentBody = cleanPlainText(body.body, 500);
     captchaToken = cleanPlainText(body.captchaToken, 4096);
   } catch (error) {
@@ -80,7 +81,6 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: message }, 400, cors.headers);
   }
 
-  if (!authorName) authorName = "訪客";
   if (!commentBody) return jsonResponse({ error: "留言內容不可空白。" }, 400, cors.headers);
   if (!captchaToken) return jsonResponse({ error: "請先完成防濫用驗證。" }, 400, cors.headers);
 
@@ -98,6 +98,48 @@ Deno.serve(async (request) => {
   }
   if (!rateLimit.allowed) {
     return jsonResponse({ error: "留言次數過多，請稍後再試。" }, 429, cors.headers);
+  }
+
+  let settingsResult;
+  let filterResult;
+  try {
+    [settingsResult, filterResult] = await Promise.all([
+      admin
+        .from("comment_settings")
+        .select("comment_max_length, author_name_max_length, blocked_prompt")
+        .eq("singleton_id", true)
+        .maybeSingle(),
+      admin.from("comment_filter_terms").select("term"),
+    ]);
+  } catch (error) {
+    console.error("Comment rules could not be requested.", error);
+    return jsonResponse({ error: "留言設定目前無法讀取，請稍後再試。" }, 503, cors.headers);
+  }
+  const { data: settings, error: settingsError } = settingsResult;
+  const { data: filterRows, error: filterError } = filterResult;
+
+  if (settingsError || filterError || !settings) {
+    console.error("Comment rules could not be loaded.", settingsError?.message, filterError?.message);
+    return jsonResponse({ error: "留言設定目前無法讀取，請稍後再試。" }, 503, cors.headers);
+  }
+
+  const blockedTerms = (filterRows || []).map((row) => row.term);
+  if (countCharacters(commentBody) > settings.comment_max_length) {
+    return jsonResponse(
+      { error: `留言不得超過 ${settings.comment_max_length} 個字元。` },
+      400,
+      cors.headers,
+    );
+  }
+  if (countCharacters(authorName) > settings.author_name_max_length) {
+    return jsonResponse(
+      { error: `署名不得超過 ${settings.author_name_max_length} 個字元。` },
+      400,
+      cors.headers,
+    );
+  }
+  if (findBlockedTerm(commentBody, blockedTerms) || findBlockedTerm(authorName, blockedTerms)) {
+    return jsonResponse({ error: settings.blocked_prompt }, 400, cors.headers);
   }
 
   let captchaValid: boolean;
@@ -124,15 +166,44 @@ Deno.serve(async (request) => {
   }
   if (!stone) return jsonResponse({ error: "找不到這顆公開石頭。" }, 404, cors.headers);
 
+  if (!authorName) {
+    let aliases;
+    let aliasesError;
+    try {
+      ({ data: aliases, error: aliasesError } = await admin
+        .from("comment_aliases")
+        .select("alias"));
+    } catch (error) {
+      console.error("Random comment aliases could not be requested.", error);
+      return jsonResponse({ error: "隨機署名目前無法使用，請稍後再試。" }, 503, cors.headers);
+    }
+
+    if (aliasesError) {
+      console.error("Random comment aliases could not be loaded.", aliasesError.message);
+      return jsonResponse({ error: "隨機署名目前無法使用，請稍後再試。" }, 503, cors.headers);
+    }
+
+    const availableAliases = (aliases || [])
+      .map((row) => row.alias)
+      .filter((alias) =>
+        countCharacters(alias) <= settings.author_name_max_length &&
+        !findBlockedTerm(alias, blockedTerms)
+      );
+    if (!availableAliases.length) {
+      return jsonResponse({ error: "目前沒有可用的隨機署名，請稍後再試。" }, 503, cors.headers);
+    }
+    authorName = availableAliases[Math.floor(Math.random() * availableAliases.length)];
+  }
+
   const { data: comment, error: commentError } = await admin
     .from("comments")
     .insert({
       stone_id: stoneId,
       author_name: authorName,
       body: commentBody,
-      moderation_status: "pending",
+      moderation_status: "approved",
     })
-    .select("id, moderation_status, created_at")
+    .select("id, author_name, body, moderation_status, created_at")
     .single();
 
   if (commentError) {
