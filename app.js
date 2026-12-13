@@ -1,5 +1,5 @@
 import { completeDeposit } from "./deposit.js";
-import { drawCrayonStroke } from "./drawing/brush.js";
+import { supabase } from "./supabaseClient.js";
 
 const STORAGE_KEY = "entrust.deposit.v1";
 const SHAPES = ["smooth", "angular", "flat"];
@@ -12,7 +12,6 @@ const scenes = new Map(
 );
 const storageNotice = document.getElementById("storage-notice");
 const aboutLink = document.getElementById("about-link");
-const drawCanvas = document.getElementById("draw-canvas");
 const brushSizeInput = document.getElementById("brush-size");
 const artworkForm = document.getElementById("artwork-form");
 const artworkTitleInput = document.getElementById("artwork-title");
@@ -21,12 +20,21 @@ const confirmStoneTitle = document.getElementById("confirm-stone-title");
 const confirmStoneDescription = document.getElementById("confirm-stone-description");
 const well = document.querySelector(".well");
 const castButton = document.querySelector('[data-action="cast-stone"]');
+const modelOptions = document.getElementById("stone-model-options");
+const modelLibraryStatus = document.getElementById("model-library-status");
+const selectedModelName = document.getElementById("selected-model-name");
+const drawingViewStatus = document.getElementById("drawing-view-status");
+const drawingLockButton = document.querySelector('[data-action="toggle-drawing-lock"]');
 const canvases = [
-  drawCanvas,
   document.getElementById("confirm-canvas"),
   document.getElementById("well-canvas"),
   document.getElementById("complete-canvas"),
 ];
+let stoneModels = [];
+let modelEditor = null;
+let modelLibraryPromise = null;
+let previewImage = null;
+let startFlowPending = false;
 
 function freshState() {
   return {
@@ -36,11 +44,17 @@ function freshState() {
     finished: false,
     shape: "smooth",
     material: "river",
+    modelId: null,
     title: "",
     publicText: "",
     brushColor: COLORS[0],
     brushSize: 8,
     strokes: [],
+    modelStrokesById: {},
+    modelPosesById: {},
+    lockedPosesById: {},
+    drawingLocked: false,
+    previewDataUrl: "",
   };
 }
 
@@ -61,12 +75,34 @@ function validateState(value) {
     value.brushSize > 22 ||
     (value.title !== undefined && (typeof value.title !== "string" || value.title.length > 80)) ||
     (value.publicText !== undefined && (typeof value.publicText !== "string" || value.publicText.length > 500)) ||
-    !Array.isArray(value.strokes)
+    !Array.isArray(value.strokes) ||
+    (value.modelId !== null && value.modelId !== undefined && typeof value.modelId !== "string") ||
+    (value.drawingLocked !== undefined && typeof value.drawingLocked !== "boolean") ||
+    (value.previewDataUrl !== undefined && (
+      typeof value.previewDataUrl !== "string" ||
+      value.previewDataUrl.length > 4 * 1024 * 1024 ||
+      (value.previewDataUrl && !value.previewDataUrl.startsWith("data:image/png;base64,"))
+    )) ||
+    (value.modelStrokesById !== undefined && (
+      !value.modelStrokesById ||
+      typeof value.modelStrokesById !== "object" ||
+      Array.isArray(value.modelStrokesById)
+    )) ||
+    (value.modelPosesById !== undefined && (
+      !value.modelPosesById ||
+      typeof value.modelPosesById !== "object" ||
+      Array.isArray(value.modelPosesById)
+    )) ||
+    (value.lockedPosesById !== undefined && (
+      !value.lockedPosesById ||
+      typeof value.lockedPosesById !== "object" ||
+      Array.isArray(value.lockedPosesById)
+    ))
   ) {
     return false;
   }
 
-  return value.strokes.every((stroke) => (
+  const legacyStrokesValid = value.strokes.every((stroke) => (
     stroke &&
     COLORS.includes(stroke.color) &&
     Number.isFinite(stroke.width) &&
@@ -83,6 +119,41 @@ function validateState(value) {
       point.y <= 1
     ))
   ));
+  if (!legacyStrokesValid) return false;
+
+  for (const [modelId, strokes] of Object.entries(value.modelStrokesById || {})) {
+    if (!modelId || !Array.isArray(strokes) || strokes.length > 500) return false;
+    let pointCount = 0;
+    for (const stroke of strokes) {
+      if (
+        !stroke ||
+        !COLORS.includes(stroke.color) ||
+        !Number.isFinite(stroke.width) ||
+        stroke.width < 1 ||
+        stroke.width > 40 ||
+        !Array.isArray(stroke.paths) ||
+        stroke.paths.length > 100
+      ) return false;
+      for (const path of stroke.paths) {
+        if (
+          !Array.isArray(path) ||
+          path.length > 8000 ||
+          !path.every((point) => (
+            point &&
+            Number.isFinite(point.u) &&
+            Number.isFinite(point.v) &&
+            point.u >= 0 &&
+            point.u <= 1 &&
+            point.v >= 0 &&
+            point.v <= 1
+          ))
+        ) return false;
+        pointCount += path.length;
+      }
+    }
+    if (pointCount > 3500) return false;
+  }
+  return true;
 }
 
 function loadState() {
@@ -115,11 +186,6 @@ function loadState() {
 let state = loadState();
 artworkTitleInput.value = state.title;
 artworkPublicTextInput.value = state.publicText;
-let activeStroke = null;
-let activeStrokeRenderedPoint = null;
-let activeBrushState = null;
-let pendingStrokePoints = [];
-let strokeFrameId = 0;
 let castTimer = null;
 let isSubmittingDeposit = false;
 
@@ -146,6 +212,9 @@ function clearSavedState() {
 }
 
 function updateStoneAppearance() {
+  document.querySelectorAll(".drawing-stone").forEach((element) => {
+    element.dataset.modelId = state.modelId || "";
+  });
   document.querySelectorAll("[data-shape]").forEach((element) => {
     element.dataset.shape = state.shape;
   });
@@ -153,8 +222,8 @@ function updateStoneAppearance() {
     element.dataset.material = state.material;
   });
 
-  document.querySelectorAll("[data-shape-choice]").forEach((button) => {
-    const selected = button.dataset.shapeChoice === state.shape;
+  document.querySelectorAll("[data-model-choice]").forEach((button) => {
+    const selected = button.dataset.modelChoice === state.modelId;
     button.setAttribute("aria-pressed", String(selected));
   });
   document.querySelectorAll("[data-material-choice]").forEach((button) => {
@@ -169,6 +238,14 @@ function updateStoneAppearance() {
   });
 
   brushSizeInput.value = String(state.brushSize);
+  modelEditor?.setBrush(state.brushColor, state.brushSize);
+  drawingLockButton.setAttribute("aria-pressed", String(state.drawingLocked));
+  drawingLockButton.textContent = state.drawingLocked
+    ? "重新選面・清除圖案"
+    : "鎖定視角・開始繪圖";
+  drawingViewStatus.textContent = state.drawingLocked
+    ? "視角已鎖定，只能在目前可見的一面留下圖案。"
+    : "旋轉模型，挑選想留下圖案的一面。";
 }
 
 function redrawCanvas(canvas) {
@@ -192,128 +269,169 @@ function redrawCanvas(canvas) {
 
   context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   context.clearRect(0, 0, bounds.width, bounds.height);
-  for (const stroke of state.strokes) {
-    drawCrayonStroke(context, stroke, bounds.width, bounds.height);
+  if (!state.previewDataUrl) return;
+  if (!previewImage || previewImage.src !== state.previewDataUrl) {
+    previewImage = new Image();
+    previewImage.onload = redrawAllCanvases;
+    previewImage.src = state.previewDataUrl;
+    return;
   }
-  if (canvas === drawCanvas && activeStroke) {
-    drawCrayonStroke(context, activeStroke, bounds.width, bounds.height);
-  }
+  if (previewImage.complete) context.drawImage(previewImage, 0, 0, bounds.width, bounds.height);
 }
 
 function redrawAllCanvases() {
   for (const canvas of canvases) redrawCanvas(canvas);
 }
 
-function drawActiveStrokeSegment(points) {
-  const bounds = drawCanvas.getBoundingClientRect();
-  if (!bounds.width || !bounds.height) return;
-
-  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-  const pixelWidth = Math.round(bounds.width * pixelRatio);
-  const pixelHeight = Math.round(bounds.height * pixelRatio);
-  if (drawCanvas.width !== pixelWidth || drawCanvas.height !== pixelHeight) {
-    redrawCanvas(drawCanvas);
-    activeBrushState = { hasSegment: true };
-    return;
-  }
-
-  const context = drawCanvas.getContext("2d");
-  if (!context) {
-    showStorageNotice("此瀏覽器無法啟用繪圖畫布，請改用較新的瀏覽器。");
-    return;
-  }
-
-  context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-  drawCrayonStroke(
-    context,
-    { ...activeStroke, points },
-    bounds.width,
-    bounds.height,
-    activeBrushState,
-    { joinStart: activeBrushState.hasSegment },
-  );
-  activeBrushState.hasSegment = true;
-}
-
-function flushPendingStrokePoints() {
-  strokeFrameId = 0;
-  if (!activeStroke || !pendingStrokePoints.length) return;
-
-  const points = [activeStrokeRenderedPoint, ...pendingStrokePoints];
-  drawActiveStrokeSegment(points);
-  activeStrokeRenderedPoint = pendingStrokePoints.at(-1);
-  pendingStrokePoints = [];
-}
-
-function scheduleStrokeFrame() {
-  if (strokeFrameId) return;
-  strokeFrameId = requestAnimationFrame(flushPendingStrokePoints);
-}
-
-function getPoint(event, canvas) {
-  const bounds = canvas.getBoundingClientRect();
-  return {
-    x: Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)),
-    y: Math.min(1, Math.max(0, (event.clientY - bounds.top) / bounds.height)),
-  };
-}
-
-drawCanvas.addEventListener("pointerdown", (event) => {
-  if (event.pointerType === "mouse" && event.button !== 0) return;
-  event.preventDefault();
-  drawCanvas.setPointerCapture(event.pointerId);
-  const bounds = drawCanvas.getBoundingClientRect();
-  activeStroke = {
-    color: state.brushColor,
-    width: state.brushSize / Math.min(bounds.width, bounds.height),
-    points: [getPoint(event, drawCanvas)],
-  };
-  activeStrokeRenderedPoint = activeStroke.points[0];
-  activeBrushState = {};
-  pendingStrokePoints = [];
-  redrawCanvas(drawCanvas);
-});
-
-drawCanvas.addEventListener("pointermove", (event) => {
-  if (!activeStroke) return;
-  const coalescedEvents = event.getCoalescedEvents?.();
-  const events = coalescedEvents?.length ? coalescedEvents : [event];
-  for (const pointerEvent of events) {
-    const point = getPoint(pointerEvent, drawCanvas);
-    const previous = activeStroke.points.at(-1);
-    if (point.x === previous.x && point.y === previous.y) continue;
-    activeStroke.points.push(point);
-    pendingStrokePoints.push(point);
-  }
-  if (pendingStrokePoints.length) scheduleStrokeFrame();
-});
-
-function finishStroke() {
-  if (!activeStroke) return;
-  if (strokeFrameId) cancelAnimationFrame(strokeFrameId);
-  flushPendingStrokePoints();
-  state.strokes.push(activeStroke);
-  activeStroke = null;
-  activeStrokeRenderedPoint = null;
-  activeBrushState = null;
-  pendingStrokePoints = [];
+function saveCurrentModelPose() {
+  if (!modelEditor || !state.modelId) return;
+  state.modelPosesById[state.modelId] = modelEditor.getPose();
   persistState();
 }
 
-function handleCanvasResize() {
-  redrawAllCanvases();
-  if (!activeStroke) return;
-
-  if (strokeFrameId) cancelAnimationFrame(strokeFrameId);
-  strokeFrameId = 0;
-  activeStrokeRenderedPoint = activeStroke.points.at(-1);
-  activeBrushState = { hasSegment: true };
-  pendingStrokePoints = [];
+function renderModelOptions() {
+  const buttons = stoneModels.map((model) => {
+    const button = document.createElement("button");
+    button.className = "choice-card model-choice";
+    button.type = "button";
+    button.dataset.modelChoice = model.id;
+    button.setAttribute("aria-pressed", String(model.id === state.modelId));
+    button.textContent = model.model_name;
+    button.addEventListener("click", () => {
+      void selectModel(model.id);
+    });
+    return button;
+  });
+  modelOptions.replaceChildren(...buttons);
 }
 
-drawCanvas.addEventListener("pointerup", finishStroke);
-drawCanvas.addEventListener("pointercancel", finishStroke);
-window.addEventListener("resize", handleCanvasResize);
+async function loadModelLibrary() {
+  modelLibraryStatus.textContent = "正在載入石頭模型……";
+  const { data, error } = await supabase
+    .from("stone_models")
+    .select("id, model_name, asset_kind, asset_path")
+    .eq("is_active", true)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    console.error("Could not load the shared stone model library.", error);
+    modelLibraryStatus.textContent = "無法載入模型庫，請確認模型庫 migration 已套用後重試。";
+    return false;
+  }
+  if (!data?.length) {
+    modelLibraryStatus.textContent = "目前沒有可用的石頭模型。";
+    return false;
+  }
+
+  stoneModels = data.map((model) => ({
+    ...model,
+    url: model.asset_kind === "static"
+      ? model.asset_path
+      : supabase.storage.from("stone-models").getPublicUrl(model.asset_path).data.publicUrl,
+  }));
+  if (!stoneModels.some((model) => model.id === state.modelId)) {
+    state.modelId = stoneModels[0].id;
+  }
+  if (state.strokes.length && !state.modelStrokesById[state.modelId]) {
+    state.modelStrokesById[state.modelId] = state.strokes.map((stroke) => ({
+      color: stroke.color,
+      width: Math.min(40, Math.max(1, stroke.width * 1024)),
+      paths: [stroke.points.map((point) => ({ u: point.x, v: 1 - point.y }))],
+    }));
+    state.strokes = [];
+  }
+  renderModelOptions();
+  selectedModelName.textContent = stoneModels.find((model) => model.id === state.modelId)?.model_name || "";
+  modelLibraryStatus.textContent = "";
+  const { StoneModelEditor } = await import("./drawing/stone-model-editor.js");
+  modelEditor = new StoneModelEditor(
+    document.getElementById("stone-model-select-slot"),
+    (strokes, pose) => {
+      state.modelStrokesById[state.modelId] = strokes;
+      state.modelPosesById[state.modelId] = pose;
+      state.previewDataUrl = "";
+      state.confirmed = false;
+      state.finished = false;
+      previewImage = null;
+      persistState();
+      redrawAllCanvases();
+    },
+    () => {
+      drawingViewStatus.textContent = "這顆石頭的筆觸已達暫存上限，請先復原或清除部分圖案。";
+    },
+  );
+  try {
+    await loadSelectedModel();
+  } catch (loadError) {
+    console.error("Could not load the selected stone model.", loadError);
+    modelLibraryStatus.textContent = "石頭模型載入失敗，請重新選擇或稍後重試。";
+  }
+  persistState();
+  return true;
+}
+
+async function ensureModelLibrary() {
+  if (stoneModels.length && modelEditor) return true;
+  if (!modelLibraryPromise) {
+    modelLibraryPromise = loadModelLibrary()
+      .catch((error) => {
+        console.error("Stone model library initialization failed.", error);
+        modelLibraryStatus.textContent = "模型庫連線失敗，請檢查網路後重試。";
+        return false;
+      })
+      .finally(() => {
+        modelLibraryPromise = null;
+      });
+  }
+  return modelLibraryPromise;
+}
+
+async function loadSelectedModel() {
+  const model = stoneModels.find((item) => item.id === state.modelId);
+  if (!model || !modelEditor) return;
+
+  const savedStrokes = state.modelStrokesById[model.id] || [];
+  const lockedPose = state.lockedPosesById[model.id];
+  if (savedStrokes.length && lockedPose) state.drawingLocked = true;
+  renderModelOptions();
+  selectedModelName.textContent = model.model_name;
+  modelLibraryStatus.textContent = "正在載入 3D 石頭……";
+  await modelEditor.loadModel(
+    model,
+    state.material,
+    savedStrokes,
+    lockedPose || state.modelPosesById[model.id] || null,
+  );
+  modelEditor.mount(
+    currentSceneFromHash() === "draw"
+      ? document.getElementById("stone-model-draw-slot")
+      : document.getElementById("stone-model-select-slot"),
+  );
+  modelEditor.setActive(["select", "draw"].includes(currentSceneFromHash()));
+  modelEditor.setBrush(state.brushColor, state.brushSize);
+  modelEditor.setLocked(state.drawingLocked && currentSceneFromHash() === "draw");
+  modelLibraryStatus.textContent = "";
+  updateStoneAppearance();
+}
+
+async function selectModel(modelId) {
+  if (modelId === state.modelId) return;
+  saveCurrentModelPose();
+  state.modelId = modelId;
+  state.drawingLocked = false;
+  state.confirmed = false;
+  state.finished = false;
+  state.previewDataUrl = "";
+  previewImage = null;
+  persistState();
+  try {
+    await loadSelectedModel();
+  } catch (error) {
+    console.error("Could not switch the selected stone model.", error);
+    modelLibraryStatus.textContent = "模型切換失敗，請稍後再試。";
+  }
+}
 
 function canOpenScene(id) {
   if (["home", "next", "select"].includes(id)) return true;
@@ -335,6 +453,17 @@ function renderScene(id, { replace = false, focus = true } = {}) {
     id = state.started ? "select" : "home";
     replace = true;
   }
+
+  if (modelEditor && (id === "select" || id === "draw")) {
+    modelEditor.mount(document.getElementById(
+      id === "draw" ? "stone-model-draw-slot" : "stone-model-select-slot",
+    ));
+    if (id === "draw" && state.lockedPosesById[state.modelId]) {
+      modelEditor.setPose(state.lockedPosesById[state.modelId]);
+    }
+    modelEditor.setLocked(id === "draw" && state.drawingLocked);
+  }
+  modelEditor?.setActive(id === "select" || id === "draw");
 
   for (const [sceneId, scene] of scenes) {
     const active = sceneId === id;
@@ -375,6 +504,9 @@ function navigate(id) {
     renderScene(id);
     return;
   }
+  if (currentSceneFromHash() === "select" || currentSceneFromHash() === "draw") {
+    saveCurrentModelPose();
+  }
   history.pushState({ scene: id }, "", `#${id}`);
   renderScene(id);
 }
@@ -386,7 +518,6 @@ function currentSceneFromHash() {
 function resetFlow() {
   clearTimeout(castTimer);
   castTimer = null;
-  activeStroke = null;
   state = freshState();
   clearSavedState();
   well.classList.remove("is-casting");
@@ -395,25 +526,45 @@ function resetFlow() {
   artworkForm.reset();
   confirmStoneTitle.textContent = "";
   confirmStoneDescription.textContent = "";
+  previewImage = null;
+  if (stoneModels.length) {
+    state.modelId = stoneModels[0].id;
+    void loadSelectedModel().catch((error) => {
+      console.error("Could not reset the stone model.", error);
+      showStorageNotice("石頭模型重設失敗，請重新整理頁面後再試。");
+    });
+  }
+}
+
+async function startDepositFlow() {
+  if (startFlowPending) return;
+  startFlowPending = true;
+  showStorageNotice("正在載入共用石頭模型……");
+  try {
+    if (!await ensureModelLibrary()) {
+      showStorageNotice("模型庫目前無法使用，請稍後再試。");
+      return;
+    }
+    state.started = true;
+    state.confirmed = false;
+    state.finished = false;
+    persistState();
+    updateStoneAppearance();
+    navigate("select");
+  } finally {
+    startFlowPending = false;
+  }
 }
 
 document.addEventListener("click", (event) => {
-  const shapeButton = event.target.closest("[data-shape-choice]");
-  if (shapeButton) {
-    state.shape = shapeButton.dataset.shapeChoice;
-    state.confirmed = false;
-    state.finished = false;
-    updateStoneAppearance();
-    persistState();
-    redrawAllCanvases();
-    return;
-  }
-
   const materialButton = event.target.closest("[data-material-choice]");
   if (materialButton) {
     state.material = materialButton.dataset.materialChoice;
     state.confirmed = false;
     state.finished = false;
+    state.previewDataUrl = "";
+    previewImage = null;
+    modelEditor?.setTone(state.material);
     updateStoneAppearance();
     persistState();
     redrawAllCanvases();
@@ -439,17 +590,16 @@ document.addEventListener("click", (event) => {
       navigate("home");
       break;
     case "start-deposit":
-      state.started = true;
-      state.confirmed = false;
-      state.finished = false;
-      persistState();
-      updateStoneAppearance();
-      navigate("select");
+      void startDepositFlow();
       break;
     case "back-to-intro":
       navigate("next");
       break;
     case "go-to-drawing":
+      if (!modelEditor?.currentModel) {
+        showStorageNotice("石頭模型尚未載入，請稍後再試。");
+        break;
+      }
       state.started = true;
       state.confirmed = false;
       state.finished = false;
@@ -457,6 +607,21 @@ document.addEventListener("click", (event) => {
       navigate("draw");
       break;
     case "go-to-author":
+      if (!state.drawingLocked) {
+        showStorageNotice("請先旋轉石頭並鎖定想繪製的一面。");
+        break;
+      }
+      try {
+        state.previewDataUrl = modelEditor.capturePreview();
+        previewImage = null;
+        state.modelPosesById[state.modelId] = modelEditor.getPose();
+        persistState();
+        redrawAllCanvases();
+      } catch (error) {
+        console.error("Could not capture the completed stone preview.", error);
+        showStorageNotice("無法產生石頭預覽，請確認瀏覽器支援 WebGL 後再試。");
+        break;
+      }
       navigate("author");
       break;
     case "back-to-selection":
@@ -466,12 +631,12 @@ document.addEventListener("click", (event) => {
       navigate("draw");
       break;
     case "undo-stroke":
-      state.strokes.pop();
-      persistState();
-      redrawAllCanvases();
+      modelEditor?.undo();
       break;
     case "clear-drawing":
-      state.strokes = [];
+      modelEditor?.clear();
+      state.previewDataUrl = "";
+      previewImage = null;
       persistState();
       redrawAllCanvases();
       break;
@@ -496,7 +661,13 @@ document.addEventListener("click", (event) => {
           const stone = await completeDeposit({
             shape: state.shape,
             material: state.material,
-            strokes: state.strokes,
+            modelId: state.modelId,
+            previewDataUrl: state.previewDataUrl,
+            drawingData: {
+              version: 2,
+              strokes: state.modelStrokesById[state.modelId] || [],
+              view: state.lockedPosesById[state.modelId] || modelEditor.getPose(),
+            },
             title: state.title,
             publicText: state.publicText,
           });
@@ -523,7 +694,7 @@ document.addEventListener("click", (event) => {
       break;
     case "restart":
       resetFlow();
-      navigate("select");
+      void startDepositFlow();
       break;
     case "return-home":
       resetFlow();
@@ -532,6 +703,31 @@ document.addEventListener("click", (event) => {
     default:
       break;
   }
+});
+
+drawingLockButton.addEventListener("click", () => {
+  if (!modelEditor || !state.modelId) return;
+  if (!state.drawingLocked) {
+    state.drawingLocked = true;
+    state.lockedPosesById[state.modelId] = modelEditor.getPose();
+    modelEditor.setLocked(true);
+    drawingViewStatus.textContent = "視角已鎖定，只能在目前可見的一面留下圖案。";
+  } else {
+    const strokes = state.modelStrokesById[state.modelId] || [];
+    if (strokes.length && !window.confirm("重新選面會清除這顆石頭目前的圖案，要繼續嗎？")) return;
+    if (strokes.length) {
+      modelEditor.clear();
+      delete state.modelStrokesById[state.modelId];
+    }
+    delete state.lockedPosesById[state.modelId];
+    state.drawingLocked = false;
+    state.previewDataUrl = "";
+    previewImage = null;
+    modelEditor.setLocked(false);
+    drawingViewStatus.textContent = "旋轉模型，挑選想留下圖案的一面。";
+  }
+  persistState();
+  updateStoneAppearance();
 });
 
 artworkTitleInput.addEventListener("input", () => {
@@ -564,16 +760,22 @@ artworkForm.addEventListener("submit", (event) => {
 
 brushSizeInput.addEventListener("input", () => {
   state.brushSize = Number(brushSizeInput.value);
+  modelEditor?.setBrush(state.brushColor, state.brushSize);
   persistState();
 });
 
 window.addEventListener("popstate", () => {
+  saveCurrentModelPose();
   renderScene(currentSceneFromHash(), { focus: false });
 });
 window.addEventListener("hashchange", () => {
+  saveCurrentModelPose();
   renderScene(currentSceneFromHash(), { focus: false });
 });
 
 updateStoneAppearance();
 if (!window.location.hash) history.replaceState({ scene: "home" }, "", "#home");
 renderScene(currentSceneFromHash(), { replace: true, focus: false });
+if (state.started && currentSceneFromHash() !== "home" && currentSceneFromHash() !== "next") {
+  void ensureModelLibrary();
+}

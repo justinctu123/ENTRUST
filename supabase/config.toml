@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.get-stone-asset]
 verify_jwt = false
+
+[functions.manage-stone-model]
+verify_jwt = true

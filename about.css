@@ -16,6 +16,11 @@
   margin-top: 56px;
 }
 
+.about-section {
+  padding-top: 26px;
+  border-top: 1px solid var(--line);
+}
+
 .about-section h2 {
   margin: 0 0 20px;
   font-size: clamp(18px, 3vw, 22px);

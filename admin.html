@@ -86,6 +86,32 @@
           </div>
         </header>
 
+        <section class="admin-model-workspace" aria-labelledby="admin-model-title">
+          <header class="admin-community-heading">
+            <div>
+              <p class="eyebrow"><span></span> 共用模型庫</p>
+              <h2 id="admin-model-title">石頭模型管理</h2>
+            </div>
+            <p>上傳的模型會提供所有訪客使用；已被作品引用的模型只會下架，不會移除。</p>
+          </header>
+          <form class="admin-model-upload-form" id="admin-model-upload-form">
+            <label>
+              <span>模型名稱</span>
+              <input name="model_name" type="text" maxlength="80" placeholder="例如：潮汐石" required>
+            </label>
+            <label>
+              <span>GLB 檔案</span>
+              <input name="model_file" type="file" accept=".glb,model/gltf-binary" required>
+            </label>
+            <p class="admin-community-status">限 GLB 2.0、5 MB、50,000 個三角面，且每個模型表面都需包含 UV 座標；原有材質會改用網站色調。</p>
+            <button class="begin-button" id="admin-model-upload-button" type="submit">
+              <span>上傳並加入共用模型庫</span>
+            </button>
+          </form>
+          <p class="admin-community-status" id="admin-model-status" role="status" aria-live="polite"></p>
+          <div class="admin-model-list" id="admin-model-list"></div>
+        </section>
+
         <div class="admin-workspace">
           <aside class="admin-list-panel" aria-labelledby="stone-list-title">
             <div class="admin-list-heading">

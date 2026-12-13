@@ -2,10 +2,8 @@
   min-height: 100vh;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 22% 58%, rgb(255 255 255 / 24%), transparent 43%),
-    radial-gradient(ellipse at 79% 31%, rgb(110 160 164 / 15%), transparent 45%),
-    radial-gradient(ellipse at 48% 42%, rgb(245 240 229 / 32%), transparent 48%),
-    linear-gradient(150deg, #d6e2de 0%, #c7d9d8 40%, #b8d0d1 100%);
+    radial-gradient(ellipse at 22% 58%, rgb(255 255 255 / 35%), transparent 50%),
+    linear-gradient(160deg, #f7f5ef, #dcebed 68%, #cddfe5);
 }
 
 .exhibition-body > .water {

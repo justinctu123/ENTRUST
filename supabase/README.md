@@ -8,6 +8,8 @@ This folder contains the database schema and Edge Functions for ENTRUST. The fou
 
 Apply new database migrations with `supabase db push`, and deploy changed Edge Functions with `supabase functions deploy <function-name>` from the project root.
 
+`migrations/20261213010000_stone_model_library.sql` adds the shared GLB model catalog, seeds the ten bundled models, creates the public-read `stone-models` bucket with creator-only uploads, and adds the nullable `stones.model_id` relation. Apply this migration before deploying `complete-deposit` and `manage-stone-model`; the migration and functions in this change have not been applied or deployed.
+
 When a deposit has no title, `complete-deposit` assigns the next three-digit number using `next_unnamed_stone_title()`. Apply `20261212013000_unnamed_stone_numbering.sql` and deploy the updated `complete-deposit` function together.
 
 `20261212020000_comment_experience.sql` adds the shared comment limits, filter terms, and random-alias list. Apply it and deploy the updated `submit-comment` function before enabling comment submissions.
@@ -41,7 +43,8 @@ Configure `TURNSTILE_SECRET_KEY` before deploying `submit-comment`. The browser 
 
 ## Function request shapes
 
-- `complete-deposit`: `shapeKey`, `materialKey`, `imageType`, `imageBase64`, optional `drawingData`, `title`, `description`, `publicText`, and `galleryVisibility`. The image is limited to PNG/WebP and 3 MB. Visibility defaults to public; creators can hide a stone later in the admin interface.
+- `complete-deposit`: `shapeKey`, `materialKey`, `modelId`, `imageType`, `imageBase64`, optional `drawingData`, `title`, `description`, `publicText`, and `galleryVisibility`. The image is limited to PNG/WebP and 3 MB. The model must be active in `stone_models`; completed 3D artwork remains a PNG for existing gallery and exhibition displays.
+- `manage-stone-model`: creator-authenticated `register`, `rename`, `activate`, and `remove` operations. Registration validates the stored GLB 2.0 file, its UV attributes, and its triangle count; removal archives referenced models and permanently removes unused catalog entries.
 - `submit-comment`: `stoneId`, optional `authorName`, `body`, and a verified `captchaToken`. Blank names are randomly selected from `comment_aliases`; accepted comments are immediately `approved`.
 - `get-stone-asset`: `stoneId` and optional `assetType` (`preview` or creator-only `drawing`). Successful responses contain a signed URL valid for two minutes.
 
@@ -49,7 +52,7 @@ Configure `TURNSTILE_SECRET_KEY` before deploying `submit-comment`. The browser 
 
 The site uses Vite to load the public `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_TURNSTILE_SITE_KEY` from the ignored `.env.local` file. Never add a service-role or other secret key to a `VITE_` variable. Install dependencies with `npm install`, then run `npm run dev`; the configured origin is `http://127.0.0.1:5500`.
 
-The site self-hosts Noto Serif TC through `@fontsource-variable/noto-serif-tc` for consistent Chinese typography. Its SIL Open Font License is included at `/fonts/noto-serif-tc-OFL.txt`.
+The site self-hosts Noto Sans TC through `@fontsource-variable/noto-sans-tc` for consistent Chinese typography. Its SIL Open Font License is included with the font package.
 
 The deposit flow links to `/about.html` for the work's concept and returns visitors to their previous step.
 
@@ -69,7 +72,7 @@ The publishable key is intended for browser use. Never set the Supabase service-
 
 After the first deploy, use the stable Netlify URL as the Supabase Auth Site URL and add `https://<site-name>.netlify.app/**` to the allowed Redirect URLs. Also update the deployed Edge Functions' `SITE_ORIGIN` secret to the exact Netlify origin (`https://<site-name>.netlify.app`) so browser requests pass the origin check. Keep these production settings unchanged when adding more creators.
 
-The deposit flow signs in anonymously when the visitor submits a completed stone, then calls `complete-deposit`. Enable anonymous sign-ins in Supabase Auth settings. New deposits are public by default; creators can change visibility in the admin interface.
+The deposit flow signs in anonymously when the visitor submits a completed stone, then calls `complete-deposit`. Enable anonymous sign-ins in Supabase Auth settings. New deposits are public by default; creators can change visibility in the admin interface. The public model catalog reads active entries from `stone_models`; the ten bundled GLB files are served from `/models/`, while creator uploads are stored in the shared `stone-models` bucket.
 
 The creator interface is available at `/admin.html` and does not provide public sign-up. Create the creator's email/password account in Supabase Auth, then promote that account using the trusted SQL example above. The interface checks the creator profile before loading records, and database RLS remains the enforcement boundary for every read and update.
 

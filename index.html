@@ -26,6 +26,7 @@
       <section class="scene scene--home is-active" id="home" aria-labelledby="home-title">
         <div class="scene__content">
           <p class="eyebrow"><span></span> 一個安放心願的地方</p>
+          <p class="home-kicker" aria-hidden="true">ENTRUST / A PLACE FOR WISHES</p>
           <h1 id="home-title" tabindex="-1">寄物</h1>
           <p class="intro">
             有些願望，帶著期待，也帶著重量。<br>
@@ -69,48 +70,39 @@
           <header class="flow-heading">
             <p class="eyebrow"><span></span> 01 / 選擇</p>
             <h2 id="select-title" tabindex="-1">挑一顆願意承接心意的石頭</h2>
-            <p>選擇它的形狀與質地，沒有標準答案。</p>
+            <p>選擇石頭模型與色調，沒有標準答案。</p>
           </header>
 
           <div class="selection-layout">
             <div class="selection-controls">
               <fieldset class="choice-group">
-                <legend>形狀</legend>
-                <div class="choice-grid choice-grid--shape">
-                  <button class="choice-card" type="button" data-shape-choice="smooth" aria-pressed="true">
-                    <span class="stone-swatch stone-swatch--smooth" aria-hidden="true"></span>
-                    <span>圓潤</span>
-                  </button>
-                  <button class="choice-card" type="button" data-shape-choice="angular" aria-pressed="false">
-                    <span class="stone-swatch stone-swatch--angular" aria-hidden="true"></span>
-                    <span>稜角</span>
-                  </button>
-                  <button class="choice-card" type="button" data-shape-choice="flat" aria-pressed="false">
-                    <span class="stone-swatch stone-swatch--flat" aria-hidden="true"></span>
-                    <span>扁平</span>
-                  </button>
-                </div>
+                <legend>石頭模型</legend>
+                <div class="choice-grid choice-grid--models" id="stone-model-options"></div>
+                <p class="model-library-status" id="model-library-status" role="status" aria-live="polite"></p>
               </fieldset>
 
               <fieldset class="choice-group">
-                <legend>質地</legend>
+                <legend>色調</legend>
                 <div class="choice-grid choice-grid--material">
                   <button class="choice-card" type="button" data-material-choice="river" aria-pressed="true">
-                    <span>溪石・霧灰</span>
+                    <span class="tone-swatch tone-swatch--river" aria-hidden="true"></span>
+                    <span>霧灰</span>
                   </button>
                   <button class="choice-card" type="button" data-material-choice="sand" aria-pressed="false">
-                    <span>砂岩・暖米</span>
+                    <span class="tone-swatch tone-swatch--sand" aria-hidden="true"></span>
+                    <span>暖米</span>
                   </button>
                   <button class="choice-card" type="button" data-material-choice="slate" aria-pressed="false">
-                    <span>頁岩・深墨</span>
+                    <span class="tone-swatch tone-swatch--slate" aria-hidden="true"></span>
+                    <span>深墨</span>
                   </button>
                 </div>
               </fieldset>
             </div>
 
-            <div class="stone-preview-wrap" aria-label="目前選擇的石頭">
-              <div class="stone-preview" data-shape="smooth" data-material="river" aria-hidden="true"></div>
-              <p>一顆石頭，一份暫存。</p>
+            <div class="stone-preview-wrap" aria-label="目前選擇的 3D 石頭">
+              <div class="stone-model-slot" id="stone-model-select-slot"></div>
+              <p id="selected-model-name">一顆石頭，一份暫存。</p>
             </div>
           </div>
 
@@ -128,13 +120,17 @@
           <header class="flow-heading">
             <p class="eyebrow"><span></span> 02 / 描繪</p>
             <h2 id="draw-title" tabindex="-1">讓心意慢慢浮現</h2>
-            <p>用手指或滑鼠，在石頭上留下你的記號。</p>
+            <p>旋轉石頭選擇一面，鎖定視角後留下你的記號。</p>
           </header>
 
-          <div class="drawing-stage">
-            <div class="drawing-stone" data-shape="smooth" data-material="river">
-              <canvas id="draw-canvas" aria-label="石頭繪圖畫布">你的瀏覽器不支援畫布繪圖。</canvas>
-            </div>
+          <div class="drawing-stage drawing-stage--3d" id="drawing-stage">
+            <div class="stone-model-slot" id="stone-model-draw-slot"></div>
+          </div>
+          <div class="drawing-view-controls">
+            <p id="drawing-view-status" role="status" aria-live="polite">旋轉模型，挑選想留下圖案的一面。</p>
+            <button class="text-button" type="button" data-action="toggle-drawing-lock" aria-pressed="false">
+              鎖定視角・開始繪圖
+            </button>
           </div>
 
           <div class="drawing-tools">

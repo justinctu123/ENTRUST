@@ -1,5 +1,6 @@
 import { supabase } from "./supabaseClient.js";
 import { countCharacters } from "./supabase/functions/_shared/comment-rules.ts";
+import { inspectGlb } from "./supabase/functions/_shared/glb-validation.ts";
 
 const loginPanel = document.getElementById("admin-login-panel");
 const loginForm = document.getElementById("admin-login-form");
@@ -49,6 +50,10 @@ const commentAliasesStatus = document.getElementById("comment-aliases-status");
 const commentAdminStatusFilter = document.getElementById("comment-admin-status-filter");
 const adminCommentsList = document.getElementById("admin-comments-list");
 const adminCommentsStatus = document.getElementById("admin-comments-status");
+const modelUploadForm = document.getElementById("admin-model-upload-form");
+const modelUploadButton = document.getElementById("admin-model-upload-button");
+const modelStatus = document.getElementById("admin-model-status");
+const modelList = document.getElementById("admin-model-list");
 
 const SHAPE_LABELS = { smooth: "圓潤", angular: "稜角", flat: "扁平" };
 const MATERIAL_LABELS = { river: "溪石・霧灰", sand: "砂岩・暖米", slate: "頁岩・深墨" };
@@ -64,6 +69,7 @@ let commentFilterTerms = [];
 let commentAliases = [];
 let adminComments = [];
 let commentsRequestId = 0;
+let stoneModels = [];
 
 function setLoginMessage(message) {
   loginStatus.textContent = message;
@@ -123,6 +129,7 @@ async function loadCreator(session) {
   document.getElementById("creator-identity").textContent = "已以創作者身分登入";
   await loadStones();
   await loadCommentTools();
+  await loadStoneModels();
 }
 
 async function signOut() {
@@ -134,6 +141,7 @@ async function signOut() {
   }
 
   stones = [];
+  stoneModels = [];
   selectedStoneId = null;
   commentsRequestId += 1;
   selectedStoneIds.clear();
@@ -351,6 +359,187 @@ function adminTextElement(tag, className, text) {
   element.textContent = text;
   return element;
 }
+
+async function invokeModelManager(body) {
+  const { data, error } = await supabase.functions.invoke("manage-stone-model", { body });
+  if (error) {
+    let message = error.message;
+    if (error.context instanceof Response) {
+      try {
+        const responseBody = await error.context.clone().json();
+        if (typeof responseBody?.error === "string") message = responseBody.error;
+      } catch (parseError) {
+        console.error("Could not read the model management error response.", parseError);
+      }
+    }
+    throw new Error(message);
+  }
+  if (typeof data?.error === "string") throw new Error(data.error);
+  return data;
+}
+
+async function loadStoneModels() {
+  modelStatus.textContent = "正在讀取共用模型庫……";
+  const { data, error } = await supabase
+    .from("stone_models")
+    .select("id, model_name, asset_kind, asset_path, is_active, is_builtin, created_at")
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    console.error("Could not load creator stone models.", error);
+    modelStatus.textContent = "無法讀取模型庫，請確認模型庫 migration 已套用。";
+    return;
+  }
+  stoneModels = data || [];
+  renderStoneModels();
+  modelStatus.textContent = stoneModels.length
+    ? `共 ${stoneModels.length} 個模型；上傳模型會立即提供所有訪客使用。`
+    : "目前沒有石頭模型。";
+}
+
+function renderStoneModels() {
+  const rows = stoneModels.map((model) => {
+    const row = document.createElement("article");
+    row.className = "admin-model-item";
+    row.dataset.active = String(model.is_active);
+
+    const nameLabel = document.createElement("label");
+    nameLabel.className = "admin-model-name";
+    const nameCaption = adminTextElement("span", "", "模型名稱");
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.maxLength = 80;
+    nameInput.value = model.model_name;
+    nameInput.setAttribute("aria-label", `${model.model_name} 模型名稱`);
+    nameLabel.append(nameCaption, nameInput);
+
+    const details = adminTextElement(
+      "p",
+      "admin-model-meta",
+      `${model.asset_kind === "static" ? "內建模型" : "上傳模型"}・${model.is_active ? "使用中" : "已下架"}`,
+    );
+    const actions = document.createElement("div");
+    actions.className = "admin-model-actions";
+    const renameButton = adminTextElement("button", "text-button", "儲存名稱");
+    renameButton.type = "button";
+    renameButton.addEventListener("click", async () => {
+      renameButton.disabled = true;
+      modelStatus.textContent = "正在更新模型名稱……";
+      try {
+        await invokeModelManager({
+          operation: "rename",
+          modelId: model.id,
+          modelName: nameInput.value,
+        });
+        modelStatus.textContent = "模型名稱已更新，所有訪客會看到新名稱。";
+        await loadStoneModels();
+      } catch (error) {
+        console.error("Stone model rename request failed.", error);
+        modelStatus.textContent = error instanceof Error ? error.message : "模型名稱更新失敗。";
+      } finally {
+        renameButton.disabled = false;
+      }
+    });
+
+    if (!model.is_active) {
+      const restoreButton = adminTextElement("button", "text-button", "重新上架");
+      restoreButton.type = "button";
+      restoreButton.addEventListener("click", async () => {
+        restoreButton.disabled = true;
+        modelStatus.textContent = "正在重新上架模型……";
+        try {
+          await invokeModelManager({ operation: "activate", modelId: model.id });
+          modelStatus.textContent = "模型已重新上架。";
+          await loadStoneModels();
+        } catch (error) {
+          console.error("Stone model restore request failed.", error);
+          modelStatus.textContent = error instanceof Error ? error.message : "模型重新上架失敗。";
+        } finally {
+          restoreButton.disabled = false;
+        }
+      });
+      actions.append(restoreButton);
+    }
+
+    const removeButton = adminTextElement("button", "admin-delete-button", "刪除／下架");
+    removeButton.type = "button";
+    removeButton.addEventListener("click", async () => {
+      const confirmed = window.confirm(
+        `確定移除「${model.model_name}」嗎？若已有作品使用，模型會下架並保留；未被使用才會永久刪除。`,
+      );
+      if (!confirmed) return;
+      removeButton.disabled = true;
+      modelStatus.textContent = "正在檢查模型使用狀態……";
+      try {
+        const result = await invokeModelManager({ operation: "remove", modelId: model.id });
+        modelStatus.textContent = result.archived
+          ? `模型已下架，因已有 ${result.referencedCount} 件作品使用而保留檔案。`
+          : "未使用的模型與檔案已永久刪除。";
+        await loadStoneModels();
+      } catch (error) {
+        console.error("Stone model removal request failed.", error);
+        modelStatus.textContent = error instanceof Error ? error.message : "模型刪除失敗。";
+      } finally {
+        removeButton.disabled = false;
+      }
+    });
+
+    actions.append(renameButton, removeButton);
+    row.append(nameLabel, details, actions);
+    return row;
+  });
+  modelList.replaceChildren(...rows);
+}
+
+modelUploadForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const file = modelUploadForm.elements.model_file.files?.[0];
+  const modelName = modelUploadForm.elements.model_name.value.trim();
+  if (!file) {
+    modelStatus.textContent = "請選擇一個 GLB 檔案。";
+    return;
+  }
+
+  let inspection;
+  try {
+    if (file.size > 5 * 1024 * 1024) throw new Error("GLB 檔案不得超過 5 MB。");
+    inspection = inspectGlb(await file.arrayBuffer());
+  } catch (error) {
+    modelStatus.textContent = error instanceof Error ? error.message : "GLB 驗證失敗。";
+    return;
+  }
+
+  modelUploadButton.disabled = true;
+  modelStatus.textContent = `GLB 驗證通過（${inspection.triangleCount.toLocaleString("zh-Hant")} 個三角面），正在上傳……`;
+  const assetPath = `uploads/${crypto.randomUUID()}.glb`;
+  const { error: uploadError } = await supabase.storage
+    .from("stone-models")
+    .upload(assetPath, file, {
+      contentType: "model/gltf-binary",
+      upsert: false,
+    });
+  if (uploadError) {
+    console.error("Stone model upload failed.", uploadError);
+    modelStatus.textContent = "GLB 上傳失敗，請確認創作者權限及檔案大小後重試。";
+    modelUploadButton.disabled = false;
+    return;
+  }
+
+  try {
+    await invokeModelManager({ operation: "register", modelName, assetPath });
+    modelUploadForm.reset();
+    modelStatus.textContent = "模型已加入共用模型庫，訪客重新載入選石頁後即可使用。";
+    await loadStoneModels();
+  } catch (error) {
+    console.error("Stone model registration failed.", error);
+    const { error: cleanupError } = await supabase.storage.from("stone-models").remove([assetPath]);
+    if (cleanupError) console.error("Rejected GLB cleanup failed.", cleanupError);
+    modelStatus.textContent = error instanceof Error ? error.message : "模型資料儲存失敗。";
+  } finally {
+    modelUploadButton.disabled = false;
+  }
+});
 
 async function loadCommentSettings() {
   commentSettingsStatus.textContent = "正在讀取留言設定……";

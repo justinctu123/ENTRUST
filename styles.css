@@ -1,16 +1,18 @@
-@import "@fontsource-variable/noto-serif-tc";
+@import "@fontsource-variable/noto-sans-tc";
 
 :root {
   color-scheme: light;
-  --ink: #293a3b;
-  --muted: #71807e;
-  --water: #c7d9d8;
-  --paper: #fff7ef;
-  --accent: #2874b8;
-  --accent-dark: #1f5f9e;
-  --accent-soft: #e3f0fb;
-  --line: rgb(41 58 59 / 15%);
-  font-family: "Noto Serif TC Variable", "Noto Serif TC", "Songti TC", "Noto Serif CJK TC", serif;
+  --ink: #293432;
+  --muted: #596966;
+  --water: #dcebed;
+  --paper: #f7f5ef;
+  --accent: #587d96;
+  --accent-dark: #34576f;
+  --accent-soft: #dcebed;
+  --water-blue: #7ea6d4;
+  --stone-neutral: #d6d1c7;
+  --line: rgb(41 52 50 / 20%);
+  font-family: "Noto Sans TC Variable", "PingFang TC", "Microsoft JhengHei", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -30,6 +32,25 @@ body {
   min-height: 100vh;
   margin: 0;
   color: var(--ink);
+}
+
+body :is(.wordmark span, .home-kicker, .gallery-kicker, .footer) {
+  font-family: inherit;
+}
+
+body:not(.admin-body) h1,
+body.admin-body h1 {
+  font-weight: 800;
+}
+
+body:not(.admin-body) h2,
+body.admin-body h2 {
+  font-weight: 700;
+}
+
+body:not(.admin-body) h3,
+body.admin-body h3 {
+  font-weight: 600;
 }
 
 button,
@@ -120,6 +141,7 @@ a:focus-visible {
   gap: 12px;
   text-decoration: none;
   font-size: 19px;
+  font-weight: 700;
   letter-spacing: 0.13em;
 }
 
@@ -209,7 +231,7 @@ p {
 
 h1 {
   margin-bottom: 28px;
-  font-size: clamp(58px, 7.2vw, 96px);
+  font-size: clamp(64px, 7.6vw, 104px);
   font-weight: 300;
   letter-spacing: 0.22em;
   line-height: 1.15;
@@ -218,8 +240,8 @@ h1 {
 .intro,
 .next-copy {
   color: #485e60;
-  font-size: clamp(13px, 1.15vw, 15px);
-  font-weight: 300;
+  font-size: clamp(14px, 1.15vw, 15px);
+  font-weight: 400;
   letter-spacing: 0.1em;
   line-height: 2.3;
 }
@@ -253,7 +275,30 @@ h1 {
   height: min(38vw, 430px);
   place-items: center;
   margin: 0;
+  overflow: hidden;
+  border-radius: 30px;
+  background: var(--water-blue);
   perspective: 700px;
+}
+
+.stone-wrap::before {
+  position: absolute;
+  inset: 20% 5%;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 28px rgb(255 255 255 / 7%), 0 0 0 56px rgb(255 255 255 / 5%);
+  content: "";
+  pointer-events: none;
+}
+
+.home-kicker,
+.gallery-kicker {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-family: Georgia, serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
 }
 
 .stone {
@@ -321,13 +366,12 @@ h1 {
 .scroll-note {
   position: absolute;
   bottom: 8%;
-  left: 50%;
+  left: clamp(26px, 6.25vw, 100px);
   display: flex;
   align-items: center;
   gap: 15px;
   color: var(--muted);
   writing-mode: vertical-rl;
-  transform: translateX(-50%);
 }
 
 .scroll-note span {
@@ -424,7 +468,7 @@ h2 {
 .well-page h2,
 .completion-page h2 {
   margin-bottom: 12px;
-  font-size: clamp(28px, 3.4vw, 43px);
+  font-size: clamp(30px, 3.5vw, 46px);
   letter-spacing: 0.1em;
   line-height: 1.55;
 }
@@ -535,6 +579,56 @@ h2 {
   font-size: 10px;
   letter-spacing: 0.14em;
 }
+
+.stone-model-slot {
+  width: 100%;
+  height: 100%;
+  min-height: 300px;
+}
+
+.stone-model-viewport {
+  width: 100%;
+  height: 100%;
+  min-height: inherit;
+}
+
+.stone-model-viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.choice-grid--models {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.model-choice {
+  min-height: 42px;
+  justify-content: flex-start;
+  padding-inline: 12px;
+}
+
+.model-library-status {
+  min-height: 1.5em;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.tone-swatch {
+  width: 17px;
+  height: 17px;
+  border: 1px solid rgb(38 54 56 / 18%);
+  border-radius: 50%;
+}
+
+.tone-swatch--river { background: #a79f8b; }
+.tone-swatch--sand { background: #c5b394; }
+.tone-swatch--slate { background: #596361; }
 
 .stone-preview {
   width: min(290px, 70%);
@@ -690,6 +784,43 @@ h2 {
   width: min(720px, 100%);
 }
 
+.drawing-stage--3d {
+  height: min(54vh, 500px);
+  min-height: 350px;
+  padding: 8px;
+}
+
+.drawing-stage--3d .stone-model-slot {
+  min-height: 0;
+}
+
+.drawing-view-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 12px 18px;
+  border: 1px solid rgb(255 255 255 / 78%);
+  border-radius: 18px;
+  background: rgb(255 255 255 / 48%);
+}
+
+.drawing-view-controls p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.drawing-stone[data-model-id] {
+  aspect-ratio: 4 / 3;
+  clip-path: none;
+}
+
+.drawing-stone[data-model-id] canvas {
+  object-fit: contain;
+}
+
 .artwork-form {
   display: grid;
   width: min(680px, 100%);
@@ -802,7 +933,8 @@ h2 {
   aspect-ratio: 2;
   margin: 38px 0 12px;
   overflow: hidden;
-  background: radial-gradient(ellipse, rgb(91 137 145 / 65%) 0%, rgb(143 180 184 / 43%) 45%, transparent 72%);
+  border-radius: 30px;
+  background: var(--water-blue);
 }
 
 .well__water {
@@ -979,11 +1111,11 @@ h2 {
 
   h1 {
     margin-bottom: 18px;
-    font-size: 66px;
+    font-size: 72px;
   }
 
   .intro {
-    font-size: 13px;
+    font-size: 14px;
     line-height: 2.15;
   }
 
@@ -992,10 +1124,10 @@ h2 {
   }
 
   .stone-wrap {
-    top: 48%;
+    top: 57%;
     right: 5%;
     width: 90%;
-    height: 38%;
+    height: 31%;
   }
 
   .stone {
@@ -1033,7 +1165,7 @@ h2 {
   }
 
   .next-copy {
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .small-stone {
@@ -1058,12 +1190,20 @@ h2 {
   .flow-heading h2,
   .well-page h2,
   .completion-page h2 {
-    font-size: clamp(27px, 7.3vw, 36px);
+    font-size: clamp(29px, 7.6vw, 38px);
   }
 
   .selection-layout {
     grid-template-columns: 1fr;
     gap: 12px;
+  }
+
+  .stone-model-slot {
+    min-height: 240px;
+  }
+
+  .choice-grid--models {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .selection-controls {
@@ -1090,6 +1230,23 @@ h2 {
 
   .drawing-stage {
     min-height: 255px;
+  }
+
+  .drawing-stage--3d {
+    height: clamp(280px, 42vh, 380px);
+    min-height: 280px;
+    padding: 2px;
+  }
+
+  .drawing-view-controls {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px;
+  }
+
+  .drawing-view-controls .text-button {
+    align-self: flex-start;
   }
 
   .drawing-stone {
@@ -1133,9 +1290,9 @@ h2 {
 
 /* Rounded, warm controls balance the existing water-and-stone artwork. */
 :root {
-  --card: rgb(255 251 245 / 88%);
-  --card-shadow: 0 12px 34px rgb(69 79 73 / 8%);
-  --focus-ring: rgb(40 116 184 / 60%);
+  --card: rgb(255 253 248 / 92%);
+  --card-shadow: 0 12px 34px rgb(41 52 50 / 6%);
+  --focus-ring: rgb(52 87 111 / 75%);
 }
 
 button:focus-visible,
@@ -1145,10 +1302,7 @@ a:focus-visible {
 }
 
 .site-shell {
-  background:
-    radial-gradient(ellipse at 76% 57%, rgb(193 218 212 / 72%), transparent 48%),
-    radial-gradient(ellipse at 18% 7%, rgb(255 255 255 / 84%), transparent 54%),
-    linear-gradient(150deg, #fffaf3 0%, #f7f0e7 38%, #d6e5e1 100%);
+  background: var(--paper);
 }
 
 .wordmark span {
@@ -1176,10 +1330,11 @@ a:focus-visible {
   min-height: 48px;
   align-items: center;
   padding: 11px 18px 11px 22px;
-  border: 1px solid var(--accent);
+  gap: 18px;
+  border: 1px solid var(--ink);
   border-radius: 999px;
-  background: var(--accent);
-  box-shadow: 0 6px 16px rgb(40 116 184 / 18%);
+  background: var(--ink);
+  box-shadow: none;
   color: #fff;
   font-size: 13px;
   transition: transform 200ms ease, background 200ms ease, box-shadow 200ms ease;
@@ -1188,7 +1343,7 @@ a:focus-visible {
 .begin-button:hover {
   border-color: var(--accent-dark);
   background: var(--accent-dark);
-  box-shadow: 0 9px 20px rgb(40 116 184 / 23%);
+  box-shadow: none;
   transform: translateY(-2px);
 }
 
@@ -1200,6 +1355,17 @@ a:focus-visible {
   cursor: wait;
   opacity: 0.7;
   transform: none;
+}
+
+.begin-button:not(.begin-button--back)::after {
+  display: grid;
+  width: 23px;
+  height: 23px;
+  flex: 0 0 23px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--water) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23293432' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8h9M9 5l3 3-3 3'/%3E%3C/svg%3E") center / 15px no-repeat;
+  content: "";
 }
 
 .begin-button--back,
@@ -1260,15 +1426,15 @@ a:focus-visible {
 }
 
 .choice-grid--material .choice-card:nth-child(1) {
-  background: #e6f0eb;
+  background: #e7eeed;
 }
 
 .choice-grid--material .choice-card:nth-child(2) {
-  background: #fff0dc;
+  background: #efeae0;
 }
 
 .choice-grid--material .choice-card:nth-child(3) {
-  background: #eee9f8;
+  background: #e7e8e4;
 }
 
 .choice-grid--material .choice-card[aria-pressed="true"] {
@@ -1311,10 +1477,11 @@ a:focus-visible {
 
 .flow-actions {
   padding: 12px 16px;
-  border: 1px solid rgb(255 255 255 / 78%);
-  border-radius: 22px;
-  background: rgb(255 251 245 / 68%);
-  box-shadow: 0 6px 18px rgb(69 79 73 / 5%);
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .text-button {
@@ -1396,7 +1563,6 @@ a:focus-visible {
   .flow-actions {
     flex-wrap: wrap;
     padding: 12px;
-    border-radius: 19px;
   }
 
   .flow-actions .begin-button {
@@ -1433,5 +1599,17 @@ a:focus-visible {
   .small-stone {
     right: 4%;
     width: min(190px, 24vw);
+  }
+}
+
+@media (min-width: 1001px) and (max-width: 1300px) {
+  .scene__content {
+    left: 8%;
+    width: 40vw;
+  }
+
+  .stone-wrap {
+    right: 6%;
+    width: 40vw;
   }
 }

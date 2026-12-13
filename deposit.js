@@ -1,85 +1,33 @@
 import { ensureAnonymousSession, supabase } from "./supabaseClient.js";
-import { drawCrayonStroke } from "./drawing/brush.js";
 
-const STONE_SHAPES = {
-  smooth: [[8, 31], [18, 13], [40, 4], [63, 10], [83, 21], [94, 43], [89, 68], [73, 87], [49, 96], [27, 88], [10, 70], [3, 50]],
-  angular: [[5, 34], [24, 8], [49, 14], [72, 2], [95, 31], [88, 65], [69, 91], [43, 82], [18, 95], [4, 68]],
-  flat: [[4, 41], [19, 17], [45, 12], [70, 19], [94, 38], [91, 67], [72, 84], [39, 88], [13, 74]],
-};
-
-const MATERIAL_GRADIENTS = {
-  river: ["#b4a991", "#a39781", "#827d70", "#676d65"],
-  sand: ["#d6c6a9", "#aa9473", "#84765f"],
-  slate: ["#818b88", "#515e5e", "#354345"],
-};
-
-function renderStoneImage(shape, material, strokes) {
-  const width = 1024;
-  const height = Math.round(width / 1.35);
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("無法建立石頭圖片。");
-
-  const points = STONE_SHAPES[shape];
-  if (!points) throw new Error("石頭形狀無效。");
-
-  context.beginPath();
-  points.forEach(([x, y], index) => {
-    const pointX = (x / 100) * width;
-    const pointY = (y / 100) * height;
-    if (index === 0) context.moveTo(pointX, pointY);
-    else context.lineTo(pointX, pointY);
-  });
-  context.closePath();
-  context.save();
-  context.clip();
-
-  const gradient = context.createLinearGradient(0, 0, width, height);
-  MATERIAL_GRADIENTS[material].forEach((color, index, colors) => {
-    gradient.addColorStop(index / (colors.length - 1), color);
-  });
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, width, height);
-
-  const highlight = context.createRadialGradient(
-    width * 0.34, height * 0.22, 0, width * 0.34, height * 0.22, width * 0.5,
-  );
-  highlight.addColorStop(0, "rgb(255 251 238 / 46%)");
-  highlight.addColorStop(1, "rgb(255 251 238 / 0%)");
-  context.fillStyle = highlight;
-  context.fillRect(0, 0, width, height);
-
-  for (const stroke of strokes) {
-    drawCrayonStroke(context, stroke, width, height);
-  }
-  context.restore();
-
-  return canvas.toDataURL("image/png");
-}
-
-export async function completeDeposit({ shape, material, strokes, title, publicText }) {
+export async function completeDeposit({
+  shape,
+  material,
+  modelId,
+  previewDataUrl,
+  drawingData,
+  title,
+  publicText,
+}) {
   await ensureAnonymousSession();
 
-  let imageData;
-  try {
-    imageData = renderStoneImage(shape, material, strokes);
-  } catch (error) {
-    throw new Error("無法讀取石頭繪圖，請重新整理後再試。", { cause: error });
+  if (typeof modelId !== "string" || !modelId) {
+    throw new Error("請重新選擇一顆石頭。");
   }
-
-  const imageBase64 = imageData.split(",")[1];
+  if (typeof previewDataUrl !== "string" || !previewDataUrl.startsWith("data:image/png;base64,")) {
+    throw new Error("石頭預覽圖片無效，請返回繪圖頁重新確認。");
+  }
+  const imageBase64 = previewDataUrl.slice("data:image/png;base64,".length);
   if (!imageBase64) throw new Error("石頭繪圖資料是空的。");
 
   const { data, error } = await supabase.functions.invoke("complete-deposit", {
     body: {
       shapeKey: shape,
       materialKey: material,
+      modelId,
       imageType: "image/png",
       imageBase64,
-      drawingData: { version: 1, strokes },
+      drawingData,
       title,
       description: "",
       publicText,

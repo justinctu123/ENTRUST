@@ -68,11 +68,22 @@ Deno.serve(async (request) => {
 
   const shape = body.shapeKey;
   const material = body.materialKey;
+  const modelId = body.modelId;
   if (typeof shape !== "string" || !SHAPES.has(shape)) {
     return jsonResponse({ error: "石頭形狀選項無效。" }, 400, cors.headers);
   }
   if (typeof material !== "string" || !MATERIALS.has(material)) {
     return jsonResponse({ error: "石頭材質選項無效。" }, 400, cors.headers);
+  }
+  if (
+    modelId !== undefined &&
+    modelId !== null &&
+    (
+      typeof modelId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(modelId)
+    )
+  ) {
+    return jsonResponse({ error: "石頭模型選項無效。" }, 400, cors.headers);
   }
 
   let title: string;
@@ -113,6 +124,21 @@ Deno.serve(async (request) => {
   }
   if (!rateLimit.allowed) {
     return jsonResponse({ error: "短時間內提交次數過多，請稍後再試。" }, 429, cors.headers);
+  }
+
+  if (typeof modelId === "string") {
+    const { data: model, error: modelError } = await admin
+      .from("stone_models")
+      .select("id, is_active")
+      .eq("id", modelId)
+      .maybeSingle();
+    if (modelError) {
+      console.error("Deposit model lookup failed.", modelError.message);
+      return jsonResponse({ error: "石頭模型目前無法驗證，請稍後再試。" }, 503, cors.headers);
+    }
+    if (!model?.is_active) {
+      return jsonResponse({ error: "這顆石頭已無法使用，請返回重新選擇。" }, 400, cors.headers);
+    }
   }
 
   const stoneId = crypto.randomUUID();
@@ -172,6 +198,7 @@ Deno.serve(async (request) => {
     .from("stones")
     .insert({
       id: stoneId,
+      model_id: typeof modelId === "string" ? modelId : null,
       shape_key: shape,
       material_key: material,
       title,
