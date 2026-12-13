@@ -745,17 +745,7 @@
   place-items: center;
   justify-self: center;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse at 34% 22%, rgb(255 251 238 / 76%), transparent 34%),
-    linear-gradient(145deg, #b4a991, #827d70 72%, #676d65);
-}
-
-.admin-stone-preview[data-material="sand"] {
-  background: linear-gradient(145deg, #d6c6a9, #aa9473 70%, #84765f);
-}
-
-.admin-stone-preview[data-material="slate"] {
-  background: linear-gradient(145deg, #818b88, #515e5e 65%, #354345);
+  background: var(--stone-preview-background);
 }
 
 .admin-stone-preview img {

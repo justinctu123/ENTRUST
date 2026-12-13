@@ -11,6 +11,7 @@
   --accent-soft: #dcebed;
   --water-blue: #7ea6d4;
   --stone-neutral: #d6d1c7;
+  --stone-preview-background: #f0f1ef;
   --line: rgb(41 52 50 / 20%);
   font-family: "Noto Sans TC Variable", "PingFang TC", "Microsoft JhengHei", sans-serif;
   font-synthesis: none;
@@ -999,6 +1000,13 @@ h2 {
 .completion-stone {
   width: 190px;
   margin: 26px 0 8px;
+}
+
+.completion-stone.drawing-stone[data-model-id] {
+  border: 1px solid rgb(38 54 56 / 8%);
+  border-radius: 14px;
+  background: var(--stone-preview-background);
+  box-shadow: none;
 }
 
 .local-note {

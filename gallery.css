@@ -189,7 +189,7 @@
   border: 1px solid rgb(38 54 56 / 8%);
   border-radius: 14px;
   padding: 14px;
-  background: #f0f1ef;
+  background: var(--stone-preview-background);
 }
 
 .gallery-stone-visual img,
