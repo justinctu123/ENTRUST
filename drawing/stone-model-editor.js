@@ -9,6 +9,7 @@ const TONES = {
 };
 
 const MAX_DRAWING_POINTS = 3500;
+const DRAW_MOVE_THRESHOLD = 5;
 
 export class StoneModelEditor {
   constructor(slot, onStrokesChange, onPointLimit) {
@@ -19,7 +20,9 @@ export class StoneModelEditor {
     this.activeStroke = null;
     this.brushColor = "#27383a";
     this.brushSize = 8;
+    this.tone = "river";
     this.locked = false;
+    this.pointerGesture = null;
     this.active = false;
     this.currentModel = null;
     this.currentModelId = null;
@@ -38,7 +41,7 @@ export class StoneModelEditor {
     this.renderer.toneMappingExposure = 1.15;
     this.renderer.setClearColor(0x000000, 0);
     this.viewport.append(this.renderer.domElement);
-    this.renderer.domElement.setAttribute("aria-label", "可旋轉與繪製的 3D 石頭");
+    this.renderer.domElement.setAttribute("aria-label", "可旋轉的 3D 石頭模型");
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
@@ -82,7 +85,7 @@ export class StoneModelEditor {
     this.renderer.domElement.addEventListener("pointerdown", (event) => this.startStroke(event));
     this.renderer.domElement.addEventListener("pointermove", (event) => this.updateStroke(event));
     this.renderer.domElement.addEventListener("pointerup", (event) => this.finishStroke(event));
-    this.renderer.domElement.addEventListener("pointercancel", (event) => this.finishStroke(event));
+    this.renderer.domElement.addEventListener("pointercancel", (event) => this.finishStroke(event, true));
 
     this.animate();
     this.mount(slot);
@@ -98,6 +101,7 @@ export class StoneModelEditor {
     this.currentModelId = model.id;
     this.strokes = strokes;
     this.pointCount = this.countPoints(strokes);
+    this.tone = tone;
     this.drawTexture(tone);
 
     const gltf = await this.loader.loadAsync(model.url);
@@ -145,7 +149,8 @@ export class StoneModelEditor {
   }
 
   setTone(tone) {
-    this.drawTexture(tone);
+    this.tone = tone;
+    this.drawTexture();
   }
 
   setBrush(color, size) {
@@ -154,22 +159,30 @@ export class StoneModelEditor {
   }
 
   setLocked(locked) {
+    this.cancelPointerGesture();
     this.locked = locked;
     this.controls.enabled = !locked;
     this.renderer.domElement.style.cursor = locked ? "crosshair" : "grab";
+    this.renderer.domElement.setAttribute(
+      "aria-label",
+      locked ? "固定正面視角的石頭，可在表面繪製" : "可旋轉的 3D 石頭模型",
+    );
   }
 
   setActive(active) {
     this.active = active;
-    if (active && !this.animationFrame) {
-      this.animate();
+    if (active) {
+      this.resize();
+      this.renderer.render(this.scene, this.camera);
+      if (!this.animationFrame) this.animate();
     } else if (!active && this.animationFrame) {
       cancelAnimationFrame(this.animationFrame);
       this.animationFrame = 0;
     }
   }
 
-  setStrokes(strokes, tone) {
+  setStrokes(strokes, tone = this.tone) {
+    this.tone = tone;
     this.strokes = strokes;
     this.drawTexture(tone);
   }
@@ -178,11 +191,35 @@ export class StoneModelEditor {
     return this.strokes;
   }
 
+  stabilizeStrokeScales() {
+    if (
+      !this.currentModel ||
+      !this.renderer.domElement.clientWidth ||
+      !this.renderer.domElement.clientHeight
+    ) return false;
+
+    const textureScale = this.getTextureStrokeScale();
+    let changed = false;
+    for (const stroke of this.strokes) {
+      if (Number.isFinite(stroke.textureScale)) continue;
+      stroke.textureScale = textureScale;
+      changed = true;
+    }
+    if (changed) this.drawTexture();
+    return changed;
+  }
+
   getPose() {
     return {
       camera: this.camera.position.toArray(),
       target: this.controls.target.toArray(),
     };
+  }
+
+  setFrontView() {
+    this.camera.position.set(5, 0, 0);
+    this.controls.target.set(0, 0, 0);
+    this.controls.update();
   }
 
   setPose(pose) {
@@ -197,19 +234,27 @@ export class StoneModelEditor {
     if (!this.currentModel) throw new Error("請先載入石頭模型。");
     const oldSize = this.renderer.getSize(new THREE.Vector2());
     const oldPixelRatio = this.renderer.getPixelRatio();
-    this.renderer.setPixelRatio(1);
-    this.renderer.setSize(1024, 768, false);
-    this.renderer.render(this.scene, this.camera);
-    const preview = this.renderer.domElement.toDataURL("image/png");
-    this.renderer.setPixelRatio(oldPixelRatio);
-    this.renderer.setSize(oldSize.x, oldSize.y, false);
-    this.resize();
-    return preview;
+    const oldAspect = this.camera.aspect;
+    try {
+      this.renderer.setPixelRatio(1);
+      this.renderer.setSize(1024, 768, false);
+      this.camera.aspect = 1024 / 768;
+      this.camera.updateProjectionMatrix();
+      this.renderer.render(this.scene, this.camera);
+      return this.renderer.domElement.toDataURL("image/png");
+    } finally {
+      this.camera.aspect = oldAspect;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setPixelRatio(oldPixelRatio);
+      this.renderer.setSize(oldSize.x, oldSize.y, false);
+      this.resize();
+    }
   }
 
   resize() {
-    const width = Math.max(1, this.viewport.clientWidth);
-    const height = Math.max(1, this.viewport.clientHeight);
+    const width = this.viewport.clientWidth;
+    const height = this.viewport.clientHeight;
+    if (!width || !height) return;
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
@@ -233,25 +278,51 @@ export class StoneModelEditor {
 
   startStroke(event) {
     if (!this.locked || !this.currentModel || (event.pointerType === "mouse" && event.button !== 0)) return;
+    event.preventDefault();
+    this.renderer.domElement.setPointerCapture(event.pointerId);
+    const point = { x: event.clientX, y: event.clientY };
+    const gesture = {
+      pointerId: event.pointerId,
+      down: point,
+      mode: "pending",
+    };
+    this.pointerGesture = gesture;
+  }
+
+  updateStroke(event) {
+    const gesture = this.pointerGesture;
+    if (!gesture || event.pointerId !== gesture.pointerId) return;
+
+    if (gesture.mode === "pending") {
+      if (Math.hypot(event.clientX - gesture.down.x, event.clientY - gesture.down.y) < DRAW_MOVE_THRESHOLD) return;
+      gesture.mode = "draw";
+      this.beginStroke(gesture.down);
+      this.extendStroke(event);
+      return;
+    }
+
+    this.extendStroke(event);
+  }
+
+  beginStroke(point) {
     if (this.pointCount >= MAX_DRAWING_POINTS) {
       this.onPointLimit();
       return;
     }
-    const intersection = this.hit(event);
+    const intersection = this.hit({ clientX: point.x, clientY: point.y });
     if (!intersection?.uv) return;
-    event.preventDefault();
-    this.renderer.domElement.setPointerCapture(event.pointerId);
-    const point = { u: intersection.uv.x, v: intersection.uv.y };
+    const uv = { u: intersection.uv.x, v: intersection.uv.y };
     this.activeStroke = {
       color: this.brushColor,
       width: this.brushSize,
-      paths: [[point]],
+      textureScale: this.getTextureStrokeScale(),
+      paths: [[uv]],
     };
     this.pointCount += 1;
     this.drawTexture();
   }
 
-  updateStroke(event) {
+  extendStroke(event) {
     if (!this.activeStroke) return;
     const intersection = this.hit(event);
     if (!intersection?.uv) return;
@@ -272,26 +343,83 @@ export class StoneModelEditor {
     this.drawTexture();
   }
 
-  finishStroke(event) {
-    if (!this.activeStroke) return;
-    const pointerId = event?.pointerId;
+  finishStroke(event, cancelled = false) {
+    const gesture = this.pointerGesture;
+    if (!gesture || (event?.pointerId !== undefined && event.pointerId !== gesture.pointerId)) return;
+
+    if (gesture.mode === "pending" && !cancelled) {
+      const moved = event?.clientX !== undefined && Math.hypot(
+        event.clientX - gesture.down.x,
+        event.clientY - gesture.down.y,
+      ) >= DRAW_MOVE_THRESHOLD;
+      if (moved) {
+        gesture.mode = "draw";
+        this.beginStroke(gesture.down);
+        this.extendStroke(event);
+      } else {
+        this.beginStroke(gesture.down);
+      }
+    }
+    if (gesture.mode === "draw" || (gesture.mode === "pending" && !cancelled)) {
+      this.commitStroke();
+    }
+
+    const pointerId = gesture.pointerId;
+    this.pointerGesture = null;
     if (pointerId !== undefined && this.renderer.domElement.hasPointerCapture(pointerId)) {
       this.renderer.domElement.releasePointerCapture(pointerId);
     }
+    this.renderer.domElement.style.cursor = this.locked ? "crosshair" : "grab";
+  }
+
+  commitStroke() {
+    if (!this.activeStroke) return;
     this.strokes.push(this.activeStroke);
     this.activeStroke = null;
-    this.onStrokesChange(this.strokes, this.getPose());
+    this.onStrokesChange(this.strokes);
     this.drawTexture();
   }
 
-  drawTexture(tone = "river") {
+  cancelPointerGesture() {
+    const gesture = this.pointerGesture;
+    if (!gesture) return;
+    this.pointerGesture = null;
+    if (this.activeStroke) {
+      this.activeStroke = null;
+      this.drawTexture();
+    }
+    if (this.renderer.domElement.hasPointerCapture(gesture.pointerId)) {
+      this.renderer.domElement.releasePointerCapture(gesture.pointerId);
+    }
+  }
+
+  getTextureStrokeScale() {
+    if (!this.currentModel) return 1;
+    const bounds = new THREE.Box3().setFromObject(this.currentModel);
+    const projected = [
+      new THREE.Vector3(bounds.min.x, bounds.min.y, bounds.min.z),
+      new THREE.Vector3(bounds.min.x, bounds.min.y, bounds.max.z),
+      new THREE.Vector3(bounds.min.x, bounds.max.y, bounds.min.z),
+      new THREE.Vector3(bounds.min.x, bounds.max.y, bounds.max.z),
+      new THREE.Vector3(bounds.max.x, bounds.min.y, bounds.min.z),
+      new THREE.Vector3(bounds.max.x, bounds.min.y, bounds.max.z),
+      new THREE.Vector3(bounds.max.x, bounds.max.y, bounds.min.z),
+      new THREE.Vector3(bounds.max.x, bounds.max.y, bounds.max.z),
+    ].map((point) => point.project(this.camera));
+    const projectedWidth = Math.max(...projected.map((point) => point.x))
+      - Math.min(...projected.map((point) => point.x));
+    const pixelsWide = Math.max(1, projectedWidth * this.renderer.domElement.clientWidth / 2);
+    return this.textureCanvas.width / pixelsWide;
+  }
+
+  drawTexture(tone = this.tone) {
+    this.tone = tone;
     const context = this.textureContext;
     context.clearRect(0, 0, this.textureCanvas.width, this.textureCanvas.height);
     context.fillStyle = TONES[tone] || TONES.river;
     context.fillRect(0, 0, this.textureCanvas.width, this.textureCanvas.height);
     context.lineCap = "round";
     context.lineJoin = "round";
-
     for (const stroke of [...this.strokes, ...(this.activeStroke ? [this.activeStroke] : [])]) {
       for (const path of stroke.paths || []) {
         if (!path.length) continue;
@@ -301,11 +429,15 @@ export class StoneModelEditor {
           context.lineTo(point.u * this.textureCanvas.width, (1 - point.v) * this.textureCanvas.height);
         }
         context.strokeStyle = stroke.color;
-        context.lineWidth = stroke.width;
+        const strokeScale = Number.isFinite(stroke.textureScale)
+          ? stroke.textureScale
+          : this.getTextureStrokeScale();
+        const strokeWidth = THREE.MathUtils.clamp(stroke.width * strokeScale, 2, 256);
+        context.lineWidth = strokeWidth;
         context.stroke();
         if (path.length === 1) {
           context.beginPath();
-          context.arc(path[0].u * this.textureCanvas.width, (1 - path[0].v) * this.textureCanvas.height, stroke.width / 2, 0, Math.PI * 2);
+          context.arc(path[0].u * this.textureCanvas.width, (1 - path[0].v) * this.textureCanvas.height, strokeWidth / 2, 0, Math.PI * 2);
           context.fillStyle = stroke.color;
           context.fill();
         }
@@ -315,20 +447,23 @@ export class StoneModelEditor {
   }
 
   undo() {
+    if (!this.strokes.length) return;
     this.strokes.pop();
     this.pointCount = this.countPoints(this.strokes);
-    this.onStrokesChange(this.strokes, this.getPose());
+    this.onStrokesChange(this.strokes);
+    this.drawTexture();
   }
 
   clear() {
     this.activeStroke = null;
     this.strokes = [];
     this.pointCount = 0;
-    this.onStrokesChange(this.strokes, this.getPose());
+    this.onStrokesChange(this.strokes);
     this.drawTexture();
   }
 
   destroy() {
+    this.cancelPointerGesture();
     cancelAnimationFrame(this.animationFrame);
     this.resizeObserver.disconnect();
     this.controls.dispose();

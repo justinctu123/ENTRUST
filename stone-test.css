@@ -1,0 +1,367 @@
+@import "@fontsource-variable/noto-sans-tc";
+
+:root {
+  color-scheme: light;
+  font-family: "Noto Sans TC Variable", "PingFang TC", sans-serif;
+  color: #293432;
+  background: #f7f5ef;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid #34576f;
+  outline-offset: 3px;
+}
+
+.stone-lab {
+  width: min(1240px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 28px 0 42px;
+}
+
+.lab-header,
+.lab-footer,
+.lab-stage-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lab-header {
+  min-height: 48px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid rgb(41 52 50 / 18%);
+}
+
+.lab-brand {
+  color: inherit;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+}
+
+.lab-tag,
+.lab-eyebrow,
+.lab-control-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.lab-tag,
+.lab-eyebrow {
+  color: #596966;
+}
+
+.lab-intro {
+  max-width: 670px;
+  padding: 46px 0 34px;
+}
+
+.lab-eyebrow {
+  margin: 0 0 12px;
+}
+
+.lab-intro h1 {
+  margin: 0 0 12px;
+  font-size: clamp(29px, 4vw, 42px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+}
+
+.lab-intro > p:last-child {
+  margin: 0;
+  color: #596966;
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+.lab-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.8fr);
+  gap: 28px;
+  align-items: stretch;
+}
+
+.lab-stage-wrap {
+  min-width: 0;
+}
+
+.lab-stage {
+  position: relative;
+  min-height: 560px;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid rgb(41 52 50 / 10%);
+  border-radius: 28px;
+  background:
+    radial-gradient(ellipse at 50% 49%, rgb(255 255 255 / 54%), transparent 48%),
+    linear-gradient(155deg, #dcebed, #c9dce6);
+  touch-action: none;
+}
+
+.lab-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.lab-loading {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #596966;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.lab-loading[hidden] {
+  display: none;
+}
+
+.lab-stage-caption {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  left: 18px;
+  color: #435957;
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.lab-stage-caption span:first-child {
+  font-weight: 700;
+}
+
+.lab-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 24px;
+  border: 1px solid rgb(41 52 50 / 14%);
+  border-radius: 24px;
+  background: rgb(255 255 255 / 44%);
+}
+
+.lab-control-group {
+  margin: 0;
+}
+
+.lab-control-label {
+  margin: 0 0 12px;
+  color: #596966;
+}
+
+.lab-model-options {
+  display: grid;
+  gap: 8px;
+}
+
+.lab-model-option,
+.lab-material-option,
+.lab-primary-action,
+.lab-secondary-action {
+  min-height: 42px;
+  border: 1px solid rgb(41 52 50 / 18%);
+  border-radius: 12px;
+  color: #293432;
+  background: rgb(255 255 255 / 64%);
+  cursor: pointer;
+}
+
+.lab-model-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.lab-model-option span {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.lab-model-option small {
+  color: #596966;
+  font-size: 10px;
+}
+
+.lab-model-option[aria-pressed="true"],
+.lab-material-option.is-selected {
+  border-color: #34576f;
+  background: #e5eef0;
+}
+
+.lab-material-options,
+.lab-drawing-actions,
+.lab-brush-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lab-material-option {
+  flex: 1;
+  padding: 7px 12px;
+  font-size: 12px;
+}
+
+.lab-primary-action,
+.lab-secondary-action {
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lab-primary-action {
+  border-color: #293432;
+  background: #293432;
+  color: #fff;
+}
+
+.lab-primary-action[aria-pressed="true"] {
+  border-color: #34576f;
+  background: #34576f;
+}
+
+.lab-brush-control {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 14px;
+  margin: 14px 0;
+  color: #596966;
+  font-size: 12px;
+}
+
+.lab-brush-control input {
+  width: 100%;
+  accent-color: #34576f;
+}
+
+.lab-brush-color {
+  width: 27px;
+  height: 27px;
+  border: 2px solid rgb(41 52 50 / 18%);
+  border-radius: 50%;
+  background: var(--brush-color);
+  cursor: pointer;
+}
+
+.lab-brush-color.is-selected {
+  outline: 2px solid #34576f;
+  outline-offset: 2px;
+}
+
+.lab-footer-actions {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid rgb(41 52 50 / 14%);
+}
+
+.lab-status {
+  min-height: 40px;
+  margin: 10px 0 0;
+  color: #596966;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.lab-note {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding-top: 22px;
+  color: #596966;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.lab-note p {
+  margin: 0;
+}
+
+.lab-note a {
+  flex: 0 0 auto;
+  color: #34576f;
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .stone-lab {
+    width: min(100% - 32px, 600px);
+    padding-top: 18px;
+  }
+
+  .lab-header {
+    padding-bottom: 14px;
+  }
+
+  .lab-intro {
+    padding: 28px 0 22px;
+  }
+
+  .lab-intro h1 {
+    font-size: clamp(26px, 7vw, 34px);
+  }
+
+  .lab-intro > p:last-child {
+    font-size: 13px;
+  }
+
+  .lab-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .lab-stage {
+    height: min(58vh, 500px);
+    min-height: 330px;
+    border-radius: 22px;
+  }
+
+  .lab-controls {
+    gap: 18px;
+    padding: 18px;
+    border-radius: 20px;
+  }
+
+  .lab-note {
+    flex-direction: column;
+    gap: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

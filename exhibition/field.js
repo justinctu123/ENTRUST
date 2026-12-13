@@ -109,7 +109,10 @@ export function createStoneField(field, stones, onPreviewNeeded) {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
       previewObserver.unobserve(entry.target);
-      onPreviewNeeded(entry.target.dataset.stoneId, entry.target);
+      onPreviewNeeded(
+        entry.target.dataset.stoneId,
+        entry.target.querySelector("img"),
+      );
     }
   }, { rootMargin: "180px" });
 

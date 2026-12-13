@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f5ef">
+    <meta name="description" content="PONDUS 石頭 GLB 模型本機測試，不會提交或上傳作品。">
+    <title>石頭模型測試｜PONDUS</title>
+    <link rel="stylesheet" href="/stone-test.css">
+    <script type="module" src="/stone-test.js"></script>
+  </head>
+  <body>
+    <main class="stone-lab">
+      <header class="lab-header">
+        <a class="lab-brand" href="/">PONDUS</a>
+        <span class="lab-tag">LOCAL PROTOTYPE</span>
+      </header>
+
+      <section class="lab-intro" aria-labelledby="lab-title">
+        <p class="lab-eyebrow">3D STONE STUDY / 01—03</p>
+        <h1 id="lab-title">讓心意，停留在石頭上。</h1>
+        <p>比較三種不同面數的石頭，試著在模型表面留下筆觸。此頁只在本機測試，不會連接資料庫或上傳內容。</p>
+      </section>
+
+      <section class="lab-layout" aria-label="石頭模型與測試工具">
+        <div class="lab-stage-wrap">
+          <div class="lab-stage" id="model-stage">
+            <div class="lab-loading" id="loading-status" role="status">正在載入石頭模型……</div>
+            <div class="lab-stage-caption">
+              <span id="model-caption">低面數 · 620 triangles</span>
+              <span>拖曳旋轉 · 滾輪縮放</span>
+            </div>
+          </div>
+        </div>
+
+        <aside class="lab-controls">
+          <section class="lab-control-group" aria-labelledby="model-label">
+            <p class="lab-control-label" id="model-label">01 / 選擇模型</p>
+            <div class="lab-model-options" role="group" aria-label="選擇模型">
+              <button type="button" class="lab-model-option" data-model="low" aria-pressed="true">
+                <span>低面數</span><small>620 面 · 42 KB</small>
+              </button>
+              <button type="button" class="lab-model-option" data-model="medium" aria-pressed="false">
+                <span>中面數</span><small>2,600 面 · 154 KB</small>
+              </button>
+              <button type="button" class="lab-model-option" data-model="high" aria-pressed="false">
+                <span>高面數</span><small>6,476 面 · 516 KB</small>
+              </button>
+            </div>
+          </section>
+
+          <section class="lab-control-group" aria-labelledby="material-label">
+            <p class="lab-control-label" id="material-label">02 / 表面色調</p>
+            <div class="lab-material-options" role="group" aria-label="選擇石頭色調">
+              <button type="button" class="lab-material-option is-selected" data-color="#a79f8b" aria-pressed="true">霧灰</button>
+              <button type="button" class="lab-material-option" data-color="#c5ad8c" aria-pressed="false">暖米</button>
+              <button type="button" class="lab-material-option" data-color="#626e6b" aria-pressed="false">深墨</button>
+            </div>
+          </section>
+
+          <section class="lab-control-group" aria-labelledby="drawing-label">
+            <p class="lab-control-label" id="drawing-label">03 / 表面繪圖</p>
+            <div class="lab-drawing-actions">
+              <button type="button" class="lab-primary-action" id="draw-toggle" aria-pressed="false">開始繪圖</button>
+              <button type="button" class="lab-secondary-action" id="clear-drawing">清除筆觸</button>
+            </div>
+            <label class="lab-brush-control" for="brush-size">
+              <span>筆觸大小</span>
+              <input id="brush-size" type="range" min="5" max="48" value="20">
+            </label>
+            <div class="lab-brush-colors" role="group" aria-label="畫筆顏色">
+              <button type="button" class="lab-brush-color is-selected" data-brush="#293432" aria-label="深灰" aria-pressed="true"></button>
+              <button type="button" class="lab-brush-color" data-brush="#f7f5ef" aria-label="米白" aria-pressed="false"></button>
+              <button type="button" class="lab-brush-color" data-brush="#7ea6d4" aria-label="水藍" aria-pressed="false"></button>
+              <button type="button" class="lab-brush-color" data-brush="#b87862" aria-label="陶土" aria-pressed="false"></button>
+            </div>
+          </section>
+
+          <div class="lab-footer-actions">
+            <button type="button" class="lab-secondary-action" id="save-preview">下載 PNG 預覽</button>
+            <p class="lab-status" id="test-status" role="status" aria-live="polite">選擇模型後，可拖曳旋轉並開始繪圖。</p>
+          </div>
+        </aside>
+      </section>
+
+      <footer class="lab-note">
+        <p>測試重點：不同模型的外觀、手機操作、UV 貼圖上的筆觸連續性，以及匯出圖片效果。</p>
+        <a href="/">返回 PONDUS 首頁 ↗</a>
+      </footer>
+    </main>
+  </body>
+</html>

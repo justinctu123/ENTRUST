@@ -20,11 +20,14 @@ const confirmStoneTitle = document.getElementById("confirm-stone-title");
 const confirmStoneDescription = document.getElementById("confirm-stone-description");
 const well = document.querySelector(".well");
 const castButton = document.querySelector('[data-action="cast-stone"]');
+const homeStoneSlot = document.getElementById("home-stone-slot");
+const homeStoneWrap = document.querySelector("#home .stone-wrap");
+const nextStoneSlot = document.getElementById("next-stone-slot");
+const nextStoneWrap = document.querySelector(".next-stone-wrap");
 const modelOptions = document.getElementById("stone-model-options");
 const modelLibraryStatus = document.getElementById("model-library-status");
 const selectedModelName = document.getElementById("selected-model-name");
 const drawingViewStatus = document.getElementById("drawing-view-status");
-const drawingLockButton = document.querySelector('[data-action="toggle-drawing-lock"]');
 const canvases = [
   document.getElementById("confirm-canvas"),
   document.getElementById("well-canvas"),
@@ -32,7 +35,9 @@ const canvases = [
 ];
 let stoneModels = [];
 let modelEditor = null;
+let coverEditor = null;
 let modelLibraryPromise = null;
+let coverModelPromise = null;
 let previewImage = null;
 let startFlowPending = false;
 
@@ -50,10 +55,8 @@ function freshState() {
     brushColor: COLORS[0],
     brushSize: 8,
     strokes: [],
-    modelStrokesById: {},
+    artworkStrokes: [],
     modelPosesById: {},
-    lockedPosesById: {},
-    drawingLocked: false,
     previewDataUrl: "",
   };
 }
@@ -61,6 +64,44 @@ function freshState() {
 function showStorageNotice(message) {
   storageNotice.hidden = false;
   storageNotice.textContent = message;
+}
+
+function validateDrawingStrokes(strokes) {
+  if (!Array.isArray(strokes) || strokes.length > 500) return false;
+  let pointCount = 0;
+  for (const stroke of strokes) {
+    if (
+      !stroke ||
+      !COLORS.includes(stroke.color) ||
+      !Number.isFinite(stroke.width) ||
+      stroke.width < 1 ||
+      stroke.width > 40 ||
+      (stroke.textureScale !== undefined && (
+        !Number.isFinite(stroke.textureScale) ||
+        stroke.textureScale <= 0 ||
+        stroke.textureScale > 256
+      )) ||
+      !Array.isArray(stroke.paths) ||
+      stroke.paths.length > 100
+    ) return false;
+    for (const path of stroke.paths) {
+      if (
+        !Array.isArray(path) ||
+        path.length > 8000 ||
+        !path.every((point) => (
+          point &&
+          Number.isFinite(point.u) &&
+          Number.isFinite(point.v) &&
+          point.u >= 0 &&
+          point.u <= 1 &&
+          point.v >= 0 &&
+          point.v <= 1
+        ))
+      ) return false;
+      pointCount += path.length;
+    }
+  }
+  return pointCount <= 3500;
 }
 
 function validateState(value) {
@@ -83,10 +124,14 @@ function validateState(value) {
       value.previewDataUrl.length > 4 * 1024 * 1024 ||
       (value.previewDataUrl && !value.previewDataUrl.startsWith("data:image/png;base64,"))
     )) ||
+    (value.artworkStrokes !== undefined && !validateDrawingStrokes(value.artworkStrokes)) ||
     (value.modelStrokesById !== undefined && (
       !value.modelStrokesById ||
       typeof value.modelStrokesById !== "object" ||
-      Array.isArray(value.modelStrokesById)
+      Array.isArray(value.modelStrokesById) ||
+      Object.entries(value.modelStrokesById).some(
+        ([modelId, strokes]) => !modelId || !validateDrawingStrokes(strokes),
+      )
     )) ||
     (value.modelPosesById !== undefined && (
       !value.modelPosesById ||
@@ -121,38 +166,6 @@ function validateState(value) {
   ));
   if (!legacyStrokesValid) return false;
 
-  for (const [modelId, strokes] of Object.entries(value.modelStrokesById || {})) {
-    if (!modelId || !Array.isArray(strokes) || strokes.length > 500) return false;
-    let pointCount = 0;
-    for (const stroke of strokes) {
-      if (
-        !stroke ||
-        !COLORS.includes(stroke.color) ||
-        !Number.isFinite(stroke.width) ||
-        stroke.width < 1 ||
-        stroke.width > 40 ||
-        !Array.isArray(stroke.paths) ||
-        stroke.paths.length > 100
-      ) return false;
-      for (const path of stroke.paths) {
-        if (
-          !Array.isArray(path) ||
-          path.length > 8000 ||
-          !path.every((point) => (
-            point &&
-            Number.isFinite(point.u) &&
-            Number.isFinite(point.v) &&
-            point.u >= 0 &&
-            point.u <= 1 &&
-            point.v >= 0 &&
-            point.v <= 1
-          ))
-        ) return false;
-        pointCount += path.length;
-      }
-    }
-    if (pointCount > 3500) return false;
-  }
   return true;
 }
 
@@ -161,7 +174,7 @@ function loadState() {
   try {
     serialized = sessionStorage.getItem(STORAGE_KEY);
   } catch (error) {
-    console.error("Could not read the Entrust session.", error);
+    console.error("Could not read the PONDUS session.", error);
     showStorageNotice("無法讀取本次暫存。瀏覽器可能限制了工作階段儲存空間。");
     return freshState();
   }
@@ -175,9 +188,16 @@ function loadState() {
       return freshState();
     }
 
-    return { ...freshState(), ...restored };
+    const restoredState = { ...freshState(), ...restored };
+    restoredState.artworkStrokes = Array.isArray(restored.artworkStrokes)
+      ? restored.artworkStrokes
+      : restored.modelStrokesById?.[restoredState.modelId] || [];
+    delete restoredState.modelStrokesById;
+    delete restoredState.drawingLocked;
+    delete restoredState.lockedPosesById;
+    return restoredState;
   } catch (error) {
-    console.error("Could not parse the saved Entrust session.", error);
+    console.error("Could not parse the saved PONDUS session.", error);
     showStorageNotice("暫存內容無法讀取，已開啟新的寄託流程。");
     return freshState();
   }
@@ -195,7 +215,7 @@ function persistState() {
     storageNotice.hidden = true;
     storageNotice.textContent = "";
   } catch (error) {
-    console.error("Could not save the Entrust session.", error);
+    console.error("Could not save the PONDUS session.", error);
     showStorageNotice("無法暫存進度。請確認瀏覽器允許此分頁使用工作階段儲存空間。");
   }
 }
@@ -206,7 +226,7 @@ function clearSavedState() {
     storageNotice.hidden = true;
     storageNotice.textContent = "";
   } catch (error) {
-    console.error("Could not clear the Entrust session.", error);
+    console.error("Could not clear the PONDUS session.", error);
     showStorageNotice("無法清除本次暫存，請關閉此分頁以結束本次操作。");
   }
 }
@@ -239,13 +259,44 @@ function updateStoneAppearance() {
 
   brushSizeInput.value = String(state.brushSize);
   modelEditor?.setBrush(state.brushColor, state.brushSize);
-  drawingLockButton.setAttribute("aria-pressed", String(state.drawingLocked));
-  drawingLockButton.textContent = state.drawingLocked
-    ? "重新選面・清除圖案"
-    : "鎖定視角・開始繪圖";
-  drawingViewStatus.textContent = state.drawingLocked
-    ? "視角已鎖定，只能在目前可見的一面留下圖案。"
-    : "旋轉模型，挑選想留下圖案的一面。";
+  drawingViewStatus.textContent = "筆畫只屬於本次作品，不會修改共用模型。繪製視角固定為正面直視；拖曳可留下筆觸。";
+  coverEditor?.setTone(state.material);
+}
+
+async function ensureCoverStone() {
+  if (coverEditor) return;
+  if (coverModelPromise) return coverModelPromise;
+
+  coverModelPromise = (async () => {
+    try {
+      const { StoneModelEditor } = await import("./drawing/stone-model-editor.js");
+      const targetSlot = currentSceneFromHash() === "next" ? nextStoneSlot : homeStoneSlot;
+      coverEditor = new StoneModelEditor(targetSlot, () => {}, () => {});
+      const modelNumber = Math.floor(Math.random() * 10) + 1;
+      const modelFile = `/models/stone-${String(modelNumber).padStart(2, "0")}.glb`;
+      await coverEditor.loadModel(
+        {
+          id: `cover-${modelNumber}`,
+          model_name: `石頭 ${String(modelNumber).padStart(2, "0")}`,
+          url: modelFile,
+        },
+        state.material,
+      );
+      coverEditor.setFrontView();
+      coverEditor.setLocked(false);
+      coverEditor.setActive(["home", "next"].includes(currentSceneFromHash()));
+      homeStoneWrap.classList.add("has-3d");
+      nextStoneWrap.classList.add("has-3d");
+    } catch (error) {
+      console.error("Could not load a random home stone model.", error);
+      coverEditor?.destroy();
+      coverEditor = null;
+      showStorageNotice("封面石頭暫時無法載入，原有展示仍會保留。");
+    } finally {
+      coverModelPromise = null;
+    }
+  })();
+  return coverModelPromise;
 }
 
 function redrawCanvas(canvas) {
@@ -276,7 +327,21 @@ function redrawCanvas(canvas) {
     previewImage.src = state.previewDataUrl;
     return;
   }
-  if (previewImage.complete) context.drawImage(previewImage, 0, 0, bounds.width, bounds.height);
+  if (previewImage.complete && previewImage.naturalWidth && previewImage.naturalHeight) {
+    const scale = Math.min(
+      bounds.width / previewImage.naturalWidth,
+      bounds.height / previewImage.naturalHeight,
+    );
+    const width = previewImage.naturalWidth * scale;
+    const height = previewImage.naturalHeight * scale;
+    context.drawImage(
+      previewImage,
+      (bounds.width - width) / 2,
+      (bounds.height - height) / 2,
+      width,
+      height,
+    );
+  }
 }
 
 function redrawAllCanvases() {
@@ -284,9 +349,28 @@ function redrawAllCanvases() {
 }
 
 function saveCurrentModelPose() {
-  if (!modelEditor || !state.modelId) return;
+  if (!modelEditor || modelEditor.locked || !state.modelId) return;
   state.modelPosesById[state.modelId] = modelEditor.getPose();
   persistState();
+}
+
+function getSelectionPose(modelId) {
+  const pose = state.modelPosesById[modelId];
+  if (
+    !pose ||
+    !Array.isArray(pose.camera) ||
+    pose.camera.length !== 3 ||
+    !Array.isArray(pose.target) ||
+    pose.target.length !== 3 ||
+    ![...pose.camera, ...pose.target].every(Number.isFinite)
+  ) return null;
+
+  const defaultCamera = [3.2, 2.2, 3.6];
+  const isLegacyDefaultPose =
+    pose.camera.every((value, index) => Math.abs(value - defaultCamera[index]) < 0.01) &&
+    pose.target.every((value) => Math.abs(value) < 0.01);
+
+  return isLegacyDefaultPose ? null : pose;
 }
 
 function renderModelOptions() {
@@ -333,12 +417,14 @@ async function loadModelLibrary() {
   if (!stoneModels.some((model) => model.id === state.modelId)) {
     state.modelId = stoneModels[0].id;
   }
-  if (state.strokes.length && !state.modelStrokesById[state.modelId]) {
-    state.modelStrokesById[state.modelId] = state.strokes.map((stroke) => ({
-      color: stroke.color,
-      width: Math.min(40, Math.max(1, stroke.width * 1024)),
-      paths: [stroke.points.map((point) => ({ u: point.x, v: 1 - point.y }))],
-    }));
+  if (state.strokes.length) {
+    if (!state.artworkStrokes.length) {
+      state.artworkStrokes = state.strokes.map((stroke) => ({
+        color: stroke.color,
+        width: Math.min(40, Math.max(1, stroke.width * 1024)),
+        paths: [stroke.points.map((point) => ({ u: point.x, v: 1 - point.y }))],
+      }));
+    }
     state.strokes = [];
   }
   renderModelOptions();
@@ -347,9 +433,8 @@ async function loadModelLibrary() {
   const { StoneModelEditor } = await import("./drawing/stone-model-editor.js");
   modelEditor = new StoneModelEditor(
     document.getElementById("stone-model-select-slot"),
-    (strokes, pose) => {
-      state.modelStrokesById[state.modelId] = strokes;
-      state.modelPosesById[state.modelId] = pose;
+    (strokes) => {
+      state.artworkStrokes = strokes;
       state.previewDataUrl = "";
       state.confirmed = false;
       state.finished = false;
@@ -391,9 +476,9 @@ async function loadSelectedModel() {
   const model = stoneModels.find((item) => item.id === state.modelId);
   if (!model || !modelEditor) return;
 
-  const savedStrokes = state.modelStrokesById[model.id] || [];
-  const lockedPose = state.lockedPosesById[model.id];
-  if (savedStrokes.length && lockedPose) state.drawingLocked = true;
+  const savedStrokes = state.artworkStrokes;
+  const drawing = currentSceneFromHash() === "draw";
+  const selectionPose = drawing ? null : getSelectionPose(model.id);
   renderModelOptions();
   selectedModelName.textContent = model.model_name;
   modelLibraryStatus.textContent = "正在載入 3D 石頭……";
@@ -401,7 +486,7 @@ async function loadSelectedModel() {
     model,
     state.material,
     savedStrokes,
-    lockedPose || state.modelPosesById[model.id] || null,
+    selectionPose,
   );
   modelEditor.mount(
     currentSceneFromHash() === "draw"
@@ -410,16 +495,23 @@ async function loadSelectedModel() {
   );
   modelEditor.setActive(["select", "draw"].includes(currentSceneFromHash()));
   modelEditor.setBrush(state.brushColor, state.brushSize);
-  modelEditor.setLocked(state.drawingLocked && currentSceneFromHash() === "draw");
+  if (drawing || !selectionPose) modelEditor.setFrontView();
+  modelEditor.setLocked(drawing);
+  if (drawing && modelEditor.stabilizeStrokeScales()) persistState();
   modelLibraryStatus.textContent = "";
   updateStoneAppearance();
 }
 
 async function selectModel(modelId) {
   if (modelId === state.modelId) return;
+  if (
+    state.artworkStrokes.length &&
+    !window.confirm("更換石頭模型會開始新的作品並清除目前圖案，要繼續嗎？")
+  ) return;
   saveCurrentModelPose();
   state.modelId = modelId;
-  state.drawingLocked = false;
+  state.artworkStrokes = [];
+  state.strokes = [];
   state.confirmed = false;
   state.finished = false;
   state.previewDataUrl = "";
@@ -454,22 +546,32 @@ function renderScene(id, { replace = false, focus = true } = {}) {
     replace = true;
   }
 
-  if (modelEditor && (id === "select" || id === "draw")) {
-    modelEditor.mount(document.getElementById(
-      id === "draw" ? "stone-model-draw-slot" : "stone-model-select-slot",
-    ));
-    if (id === "draw" && state.lockedPosesById[state.modelId]) {
-      modelEditor.setPose(state.lockedPosesById[state.modelId]);
-    }
-    modelEditor.setLocked(id === "draw" && state.drawingLocked);
-  }
-  modelEditor?.setActive(id === "select" || id === "draw");
-
   for (const [sceneId, scene] of scenes) {
     const active = sceneId === id;
     scene.classList.toggle("is-active", active);
     scene.setAttribute("aria-hidden", String(!active));
   }
+
+  if (modelEditor && (id === "select" || id === "draw")) {
+    modelEditor.mount(document.getElementById(
+      id === "draw" ? "stone-model-draw-slot" : "stone-model-select-slot",
+    ));
+    if (id === "draw") {
+      modelEditor.setFrontView();
+    } else {
+      const selectionPose = getSelectionPose(state.modelId);
+      if (selectionPose) modelEditor.setPose(selectionPose);
+      else modelEditor.setFrontView();
+    }
+    modelEditor.setLocked(id === "draw");
+  }
+  modelEditor?.setActive(id === "select" || id === "draw");
+  if (coverEditor && (id === "home" || id === "next")) {
+    const targetSlot = id === "next" ? nextStoneSlot : homeStoneSlot;
+    if (coverEditor.viewport.parentElement !== targetSlot) coverEditor.mount(targetSlot);
+  }
+  coverEditor?.setActive(id === "home" || id === "next");
+  if (id === "home" || id === "next") void ensureCoverStone();
 
   aboutLink.hash = id;
 
@@ -482,20 +584,27 @@ function renderScene(id, { replace = false, focus = true } = {}) {
   if (title && focus) title.focus({ preventScroll: true });
 
   const pageTitles = {
-    home: "寄物 ENTRUST",
-    next: "慢一點也沒關係｜寄物 ENTRUST",
-    select: "選擇石頭｜寄物 ENTRUST",
-    draw: "描繪石頭｜寄物 ENTRUST",
-    author: "作品資訊｜寄物 ENTRUST",
-    confirm: "確認寄託｜寄物 ENTRUST",
-    well: "投入湖中｜寄物 ENTRUST",
-    complete: "寄託完成｜寄物 ENTRUST",
+    home: "PONDUS",
+    next: "慢一點也沒關係｜PONDUS",
+    select: "選擇石頭｜PONDUS",
+    draw: "描繪石頭｜PONDUS",
+    author: "作品資訊｜PONDUS",
+    confirm: "確認寄託｜PONDUS",
+    well: "投入湖中｜PONDUS",
+    complete: "寄託完成｜PONDUS",
   };
   document.title = pageTitles[id];
 
   if (replace) history.replaceState({ scene: id }, "", `#${id}`);
   if (id === "draw" || id === "confirm" || id === "well" || id === "complete") {
     requestAnimationFrame(redrawAllCanvases);
+  }
+  if (id === "draw") {
+    requestAnimationFrame(() => {
+      if (currentSceneFromHash() !== "draw" || !modelEditor) return;
+      modelEditor.resize();
+      if (modelEditor.stabilizeStrokeScales()) persistState();
+    });
   }
 }
 
@@ -504,9 +613,7 @@ function navigate(id) {
     renderScene(id);
     return;
   }
-  if (currentSceneFromHash() === "select" || currentSceneFromHash() === "draw") {
-    saveCurrentModelPose();
-  }
+  if (currentSceneFromHash() === "select") saveCurrentModelPose();
   history.pushState({ scene: id }, "", `#${id}`);
   renderScene(id);
 }
@@ -607,14 +714,13 @@ document.addEventListener("click", (event) => {
       navigate("draw");
       break;
     case "go-to-author":
-      if (!state.drawingLocked) {
-        showStorageNotice("請先旋轉石頭並鎖定想繪製的一面。");
+      if (!modelEditor?.currentModel) {
+        showStorageNotice("石頭模型尚未載入，請稍後再試。");
         break;
       }
       try {
         state.previewDataUrl = modelEditor.capturePreview();
         previewImage = null;
-        state.modelPosesById[state.modelId] = modelEditor.getPose();
         persistState();
         redrawAllCanvases();
       } catch (error) {
@@ -665,8 +771,8 @@ document.addEventListener("click", (event) => {
             previewDataUrl: state.previewDataUrl,
             drawingData: {
               version: 2,
-              strokes: state.modelStrokesById[state.modelId] || [],
-              view: state.lockedPosesById[state.modelId] || modelEditor.getPose(),
+              strokes: state.artworkStrokes,
+              view: modelEditor.getPose(),
             },
             title: state.title,
             publicText: state.publicText,
@@ -676,7 +782,7 @@ document.addEventListener("click", (event) => {
           state.title = stone.title;
           persistState();
           document.querySelector(".local-note").textContent =
-            "石頭已保存至 ENTRUST 雲端，並公開於收藏館。";
+            "石頭已保存至 PONDUS 雲端，並公開於收藏館。";
           navigate("complete");
         } catch (error) {
           console.error("Could not complete the cloud deposit.", error);
@@ -690,7 +796,7 @@ document.addEventListener("click", (event) => {
         } finally {
           isSubmittingDeposit = false;
         }
-      }, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 120 : 1800);
+      }, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 120 : 3900);
       break;
     case "restart":
       resetFlow();
@@ -703,31 +809,6 @@ document.addEventListener("click", (event) => {
     default:
       break;
   }
-});
-
-drawingLockButton.addEventListener("click", () => {
-  if (!modelEditor || !state.modelId) return;
-  if (!state.drawingLocked) {
-    state.drawingLocked = true;
-    state.lockedPosesById[state.modelId] = modelEditor.getPose();
-    modelEditor.setLocked(true);
-    drawingViewStatus.textContent = "視角已鎖定，只能在目前可見的一面留下圖案。";
-  } else {
-    const strokes = state.modelStrokesById[state.modelId] || [];
-    if (strokes.length && !window.confirm("重新選面會清除這顆石頭目前的圖案，要繼續嗎？")) return;
-    if (strokes.length) {
-      modelEditor.clear();
-      delete state.modelStrokesById[state.modelId];
-    }
-    delete state.lockedPosesById[state.modelId];
-    state.drawingLocked = false;
-    state.previewDataUrl = "";
-    previewImage = null;
-    modelEditor.setLocked(false);
-    drawingViewStatus.textContent = "旋轉模型，挑選想留下圖案的一面。";
-  }
-  persistState();
-  updateStoneAppearance();
 });
 
 artworkTitleInput.addEventListener("input", () => {

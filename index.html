@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#fff7ef">
-    <meta name="description" content="寄物 ENTRUST — 將難以言說的情緒與心願，暫時寄託在一顆石頭上。">
-    <title>寄物 ENTRUST</title>
+    <meta name="description" content="PONDUS — 在我們的池塘裡，將難以言說的心事與重量暫寄於石頭，讓水面共同承接。">
+    <title>PONDUS</title>
     <link rel="stylesheet" href="styles.css">
     <script type="module" src="/app.js"></script>
   </head>
@@ -18,7 +18,7 @@
       </div>
 
       <header class="masthead">
-        <a class="wordmark" href="#home" aria-label="寄物首頁">寄物<span>ENTRUST</span></a>
+        <a class="wordmark" href="#home" aria-label="PONDUS 首頁">PONDUS</a>
         <a class="about-nav" id="about-link" href="/about.html#home">關於作品</a>
         <a class="edition gallery-nav" href="/gallery.html">石頭收藏館</a>
       </header>
@@ -26,8 +26,8 @@
       <section class="scene scene--home is-active" id="home" aria-labelledby="home-title">
         <div class="scene__content">
           <p class="eyebrow"><span></span> 一個安放心願的地方</p>
-          <p class="home-kicker" aria-hidden="true">ENTRUST / A PLACE FOR WISHES</p>
-          <h1 id="home-title" tabindex="-1">寄物</h1>
+          <p class="home-kicker" aria-hidden="true">OUR POND / A PLACE FOR WISHES</p>
+          <h1 class="home-title" id="home-title" tabindex="-1">PONDUS</h1>
           <p class="intro">
             有些願望，帶著期待，也帶著重量。<br>
             把難以言說的心事寄託在石頭上，<br>
@@ -38,12 +38,12 @@
           </button>
         </div>
 
-        <figure class="stone-wrap" aria-label="一顆安放在水面上的許願石">
+        <figure class="stone-wrap" aria-label="一顆承載心願的石頭">
           <span class="stone-shadow" aria-hidden="true"></span>
           <div class="stone" aria-hidden="true"></div>
+          <div class="showcase-stone-slot" id="home-stone-slot" aria-hidden="true"></div>
         </figure>
 
-        <span class="scroll-note" aria-hidden="true">向心裡靠近 <span>↓</span></span>
       </section>
 
       <section class="scene scene--next" id="next" aria-labelledby="next-title" aria-hidden="true">
@@ -62,7 +62,11 @@
             <span>回到水面</span>
           </button>
         </div>
-        <div class="small-stone" aria-hidden="true"></div>
+        <figure class="stone-wrap next-stone-wrap" aria-label="隨機展示的許願石">
+          <span class="stone-shadow" aria-hidden="true"></span>
+          <div class="stone" aria-hidden="true"></div>
+          <div class="showcase-stone-slot" id="next-stone-slot" aria-hidden="true"></div>
+        </figure>
       </section>
 
       <section class="scene flow-scene" id="select" aria-labelledby="select-title" aria-hidden="true">
@@ -120,17 +124,14 @@
           <header class="flow-heading">
             <p class="eyebrow"><span></span> 02 / 描繪</p>
             <h2 id="draw-title" tabindex="-1">讓心意慢慢浮現</h2>
-            <p>旋轉石頭選擇一面，鎖定視角後留下你的記號。</p>
+            <p>繪製面固定為正面直視。拖曳可留下筆觸，繪圖時無法旋轉石頭。</p>
           </header>
 
           <div class="drawing-stage drawing-stage--3d" id="drawing-stage">
             <div class="stone-model-slot" id="stone-model-draw-slot"></div>
           </div>
           <div class="drawing-view-controls">
-            <p id="drawing-view-status" role="status" aria-live="polite">旋轉模型，挑選想留下圖案的一面。</p>
-            <button class="text-button" type="button" data-action="toggle-drawing-lock" aria-pressed="false">
-              鎖定視角・開始繪圖
-            </button>
+            <p id="drawing-view-status" role="status" aria-live="polite">筆畫只屬於本次作品，不會修改共用模型。繪製視角固定為正面直視；拖曳可留下筆觸。</p>
           </div>
 
           <div class="drawing-tools">
@@ -224,7 +225,6 @@
           <p class="well-copy">寄託完成後，石頭會公開顯示於收藏館。</p>
           <div class="well" aria-hidden="true">
             <div class="well__water"></div>
-            <div class="well__ripple"></div>
             <div class="well__stone drawing-stone" data-shape="smooth" data-material="river">
               <canvas id="well-canvas"></canvas>
             </div>
@@ -244,7 +244,7 @@
           <div class="completion-stone drawing-stone" data-shape="smooth" data-material="river" aria-hidden="true">
             <canvas id="complete-canvas"></canvas>
           </div>
-          <p class="local-note">完成寄託後，石頭會公開於 ENTRUST 收藏館；未完成的繪圖只暫存在此分頁。</p>
+          <p class="local-note">完成寄託後，石頭會公開於 PONDUS 收藏館；未完成的繪圖只暫存在此分頁。</p>
           <nav class="flow-actions flow-actions--center" aria-label="完成寄託">
             <button class="text-button" type="button" data-action="restart">重新開始</button>
             <a class="text-button" href="/gallery.html">前往石頭收藏館</a>
@@ -258,8 +258,8 @@
       <p class="storage-notice" id="storage-notice" role="status" aria-live="polite" hidden></p>
 
       <footer class="footer">
-        <span>ENTRUST</span>
-        <span>把無法掌握的，暫時交給石頭。</span>
+        <span>PONDUS</span>
+        <span>在我們的池塘，讓重量有處停留。</span>
         <span>© 2026</span>
       </footer>
     </main>

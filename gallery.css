@@ -184,43 +184,12 @@
   position: relative;
   display: grid;
   overflow: hidden;
-  aspect-ratio: 1.35;
+  aspect-ratio: 4 / 3;
   place-items: center;
-  background:
-    radial-gradient(ellipse at 34% 22%, rgb(255 251 238 / 76%), transparent 34%),
-    radial-gradient(ellipse at 75% 81%, rgb(74 72 62 / 46%), transparent 48%),
-    radial-gradient(ellipse at 48% 52%, #b4a991 0%, #a39781 42%, #827d70 73%, #676d65 100%);
-}
-
-.gallery-stone-visual[data-material="sand"],
-.stone-detail-visual[data-material="sand"] {
-  background:
-    radial-gradient(ellipse at 34% 22%, rgb(255 251 238 / 82%), transparent 34%),
-    radial-gradient(ellipse at 75% 81%, rgb(105 81 57 / 30%), transparent 48%),
-    linear-gradient(145deg, #d6c6a9, #aa9473 70%, #84765f);
-}
-
-.gallery-stone-visual[data-material="slate"],
-.stone-detail-visual[data-material="slate"] {
-  background:
-    radial-gradient(ellipse at 34% 22%, rgb(255 255 255 / 42%), transparent 34%),
-    radial-gradient(ellipse at 75% 81%, rgb(13 23 25 / 50%), transparent 48%),
-    linear-gradient(145deg, #818b88, #515e5e 65%, #354345);
-}
-
-.gallery-stone-visual[data-shape="smooth"] img,
-.stone-detail-visual[data-shape="smooth"] img {
-  clip-path: polygon(8% 31%, 18% 13%, 40% 4%, 63% 10%, 83% 21%, 94% 43%, 89% 68%, 73% 87%, 49% 96%, 27% 88%, 10% 70%, 3% 50%);
-}
-
-.gallery-stone-visual[data-shape="angular"] img,
-.stone-detail-visual[data-shape="angular"] img {
-  clip-path: polygon(5% 34%, 24% 8%, 49% 14%, 72% 2%, 95% 31%, 88% 65%, 69% 91%, 43% 82%, 18% 95%, 4% 68%);
-}
-
-.gallery-stone-visual[data-shape="flat"] img,
-.stone-detail-visual[data-shape="flat"] img {
-  clip-path: polygon(4% 41%, 19% 17%, 45% 12%, 70% 19%, 94% 38%, 91% 67%, 72% 84%, 39% 88%, 13% 74%);
+  border: 1px solid rgb(38 54 56 / 8%);
+  border-radius: 14px;
+  padding: 14px;
+  background: #f0f1ef;
 }
 
 .gallery-stone-visual img,
@@ -367,7 +336,7 @@
 
 .stone-detail-visual {
   border-radius: 18px;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%);
+  box-shadow: inset 0 0 0 1px rgb(38 54 56 / 8%);
 }
 
 .stone-detail-copy .eyebrow {

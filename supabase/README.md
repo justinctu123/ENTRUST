@@ -1,6 +1,6 @@
 # Supabase setup
 
-This folder contains the database schema and Edge Functions for ENTRUST. The foundation migration is applied to the configured Supabase project.
+This folder contains the database schema and Edge Functions for PONDUS. The foundation migration is applied to the configured Supabase project.
 
 ## Database
 
