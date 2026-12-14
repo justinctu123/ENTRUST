@@ -7,7 +7,7 @@
 }
 
 .gallery-body:not(.admin-body) {
-  background: var(--paper);
+  background: var(--pondus-background);
 }
 
 .gallery-body > .water {
@@ -22,14 +22,6 @@
   min-height: 100vh;
   margin: 0 auto;
   padding: 0 clamp(22px, 5vw, 72px);
-}
-
-.gallery-masthead {
-  min-height: 88px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
 }
 
 .gallery-masthead-links {
@@ -49,8 +41,7 @@
   text-decoration: none;
 }
 
-.gallery-home-link:hover,
-.gallery-nav:hover {
+.gallery-home-link:hover {
   color: var(--accent-dark);
 }
 
@@ -60,16 +51,29 @@
 }
 
 .gallery-body:not(.admin-body) .gallery-intro {
-  margin: 30px 0 36px;
-  padding: clamp(42px, 6vw, 72px) 24px;
-  border-radius: 28px;
-  background: var(--water-blue);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.7fr);
+  column-gap: 32px;
+  margin: 0 0 28px;
+  padding: clamp(68px, 8vw, 104px) 0 clamp(36px, 4vw, 48px);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
 }
 
-.gallery-body:not(.admin-body) .gallery-intro .gallery-kicker,
-.gallery-body:not(.admin-body) .gallery-intro .eyebrow,
+.gallery-body:not(.admin-body) .gallery-intro .eyebrow {
+  justify-content: flex-start;
+}
+
+.gallery-body:not(.admin-body) .gallery-intro h1 {
+  margin: 0;
+  line-height: 1.3;
+}
+
 .gallery-body:not(.admin-body) .gallery-intro > p:last-child {
-  color: var(--ink);
+  grid-column: 2;
+  grid-row: 1 / 4;
+  align-self: end;
+  padding-bottom: 6px;
 }
 
 .gallery-intro .eyebrow {
@@ -278,17 +282,6 @@
 .gallery-pagination button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
-}
-
-.gallery-footer {
-  display: flex;
-  min-height: 76px;
-  align-items: center;
-  justify-content: space-between;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 9px;
-  letter-spacing: 0.12em;
 }
 
 .stone-dialog {
@@ -613,15 +606,6 @@
     padding: 0 18px;
   }
 
-  .gallery-masthead {
-    min-height: 72px;
-  }
-
-  .gallery-masthead .wordmark {
-    gap: 7px;
-    font-size: 16px;
-  }
-
   .gallery-home-link {
     font-size: 10px;
   }
@@ -632,6 +616,18 @@
 
   .gallery-intro {
     padding: 64px 0 36px;
+  }
+
+  .gallery-body:not(.admin-body) .gallery-intro {
+    grid-template-columns: 1fr;
+    padding: 64px 0 32px;
+  }
+
+  .gallery-body:not(.admin-body) .gallery-intro > p:last-child {
+    grid-column: 1;
+    grid-row: auto;
+    margin: 20px 0 0;
+    padding: 0;
   }
 
   .gallery-intro > p:last-child {
@@ -677,7 +673,6 @@
 
   .gallery-footer {
     gap: 12px;
-    font-size: 8px;
   }
 
   .stone-detail-layout {

@@ -1,6 +1,7 @@
 import { createAdminClient } from "../_shared/admin.ts";
 import { corsFor, jsonResponse, readJsonBody } from "../_shared/http.ts";
 import { inspectGlb } from "../_shared/glb-validation.ts";
+import { isStoneShape } from "../_shared/stone-shapes.ts";
 
 const MODEL_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const UPLOAD_PATH_PATTERN = /^uploads\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.glb$/i;
@@ -64,9 +65,13 @@ Deno.serve(async (request) => {
 
   if (body.operation === "register") {
     const assetPath = body.assetPath;
+    const shapeKey = body.shapeKey === undefined ? "smooth" : body.shapeKey;
     let modelName: string;
     if (typeof assetPath !== "string" || !UPLOAD_PATH_PATTERN.test(assetPath)) {
       return jsonResponse({ error: "模型檔案路徑格式不正確。" }, 400, cors.headers);
+    }
+    if (!isStoneShape(shapeKey)) {
+      return jsonResponse({ error: "石頭形狀選項無效。" }, 400, cors.headers);
     }
     try {
       modelName = cleanModelName(body.modelName);
@@ -93,12 +98,13 @@ Deno.serve(async (request) => {
       .from("stone_models")
       .insert({
         model_name: modelName,
+        shape_key: shapeKey,
         asset_kind: "storage",
         asset_path: assetPath,
         is_builtin: false,
         created_by: authData.user.id,
       })
-      .select("id, model_name, asset_kind, asset_path, is_active, is_builtin")
+      .select("id, model_name, shape_key, asset_kind, asset_path, is_active, is_builtin")
       .single();
     if (insertError) {
       console.error("Stone model record creation failed.", insertError.message);
@@ -112,22 +118,28 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: "模型識別碼格式不正確。" }, 400, cors.headers);
   }
 
-  if (body.operation === "rename") {
+  if (body.operation === "rename" || body.operation === "update") {
     let modelName: string;
     try {
       modelName = cleanModelName(body.modelName);
     } catch (error) {
       return jsonResponse({ error: error instanceof Error ? error.message : "模型名稱無效。" }, 400, cors.headers);
     }
+    if (body.operation === "update" && !isStoneShape(body.shapeKey)) {
+      return jsonResponse({ error: "石頭形狀選項無效。" }, 400, cors.headers);
+    }
+    const changes = body.operation === "update"
+      ? { model_name: modelName, shape_key: body.shapeKey }
+      : { model_name: modelName };
     const { data, error } = await admin
       .from("stone_models")
-      .update({ model_name: modelName })
+      .update(changes)
       .eq("id", modelId)
-      .select("id, model_name, asset_kind, asset_path, is_active, is_builtin")
+      .select("id, model_name, shape_key, asset_kind, asset_path, is_active, is_builtin")
       .maybeSingle();
     if (error) {
-      console.error("Stone model rename failed.", error.message);
-      return jsonResponse({ error: "模型名稱更新失敗，請稍後再試。" }, 502, cors.headers);
+      console.error("Stone model update failed.", error.message);
+      return jsonResponse({ error: "模型資料更新失敗，請稍後再試。" }, 502, cors.headers);
     }
     if (!data) return jsonResponse({ error: "找不到這個石頭模型。" }, 404, cors.headers);
     return jsonResponse({ model: data }, 200, cors.headers);

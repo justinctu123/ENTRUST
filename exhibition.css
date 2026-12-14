@@ -21,7 +21,7 @@
 .exhibition-shell::before {
   position: absolute;
   z-index: 0;
-  inset: 84px 0 58px;
+  inset: 94px 0 60px;
   background:
     radial-gradient(ellipse 26% 12% at 24% 36%, rgb(255 255 255 / 33%), transparent 75%),
     radial-gradient(ellipse 36% 10% at 73% 65%, rgb(91 130 133 / 12%), transparent 75%),
@@ -42,48 +42,37 @@
 .water-effects-canvas {
   position: absolute;
   z-index: 1;
-  inset: 84px 0 66px;
+  inset: 94px 0 60px;
   width: 100%;
-  height: calc(100vh - 150px);
-  height: calc(100svh - 150px);
+  height: calc(100vh - 154px);
+  height: calc(100svh - 154px);
   pointer-events: none;
 }
 
 .exhibition-masthead {
-  position: relative;
   z-index: 3;
-  display: grid;
-  min-height: 84px;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
   gap: 20px;
-  padding: 0 clamp(20px, 5vw, 72px);
-  border-bottom: 1px solid rgb(38 54 56 / 10%);
 }
 
 .exhibition-masthead .wordmark {
-  justify-self: start;
   white-space: nowrap;
 }
 
 .exhibition-masthead > p {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.12em;
+  font-size: 10px;
+  letter-spacing: 0.14em;
   text-align: center;
 }
 
 .exhibition-header-links {
   display: flex;
   align-items: center;
-  justify-self: end;
   gap: 9px;
 }
 
 .exhibition-page-link {
-  display: inline-flex;
-  align-items: center;
   color: var(--muted);
   font-size: 11px;
   letter-spacing: 0.1em;
@@ -98,7 +87,7 @@
 .exhibition-field {
   position: absolute;
   z-index: 2;
-  inset: 84px 0 66px;
+  inset: 94px 0 60px;
   overflow: hidden;
   touch-action: manipulation;
 }
@@ -260,15 +249,6 @@
   right: 0;
   bottom: 0;
   left: 0;
-  display: flex;
-  min-height: 58px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 clamp(20px, 5vw, 72px);
-  border-top: 1px solid rgb(38 54 56 / 10%);
-  color: var(--muted);
-  font-size: 9px;
-  letter-spacing: 0.12em;
 }
 
 .exhibition-dialog {
@@ -375,45 +355,44 @@
 
 @media (max-width: 640px) {
   .exhibition-shell::before {
-    inset: 72px 0 48px;
+    inset: 72px 0 60px;
   }
 
   .water-effects-canvas {
-    inset: 72px 0 58px;
-    height: calc(100vh - 130px);
-    height: calc(100svh - 130px);
-  }
-
-  .exhibition-masthead {
-    min-height: 72px;
-    grid-template-columns: 1fr auto;
-    gap: 10px;
-    padding: 0 16px;
+    inset: 72px 0 60px;
+    height: calc(100vh - 132px);
+    height: calc(100svh - 132px);
   }
 
   .exhibition-masthead > p {
     display: none;
   }
 
-  .exhibition-masthead .wordmark {
-    gap: 7px;
-    font-size: 16px;
+  .exhibition-page-link {
+    font-size: 10px;
   }
 
   .exhibition-field {
-    inset: 72px 0 58px;
+    inset: 72px 0 60px;
   }
 
   .exhibition-status {
-    bottom: 64px;
+    bottom: 76px;
     padding: 8px 11px;
     font-size: 9px;
   }
 
-  .exhibition-footer {
-    min-height: 48px;
-    padding: 0 16px;
-    font-size: 8px;
+}
+
+@media (min-width: 641px) and (max-width: 760px) {
+  .exhibition-shell::before,
+  .water-effects-canvas,
+  .exhibition-field {
+    top: 72px;
+  }
+
+  .water-effects-canvas {
+    height: calc(100svh - 132px);
   }
 }
 

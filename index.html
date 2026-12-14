@@ -8,6 +8,7 @@
     <title>PONDUS</title>
     <link rel="stylesheet" href="styles.css">
     <script type="module" src="/app.js"></script>
+    <script type="module" src="/ripple.js"></script>
   </head>
   <body>
     <main class="site-shell">
@@ -17,10 +18,10 @@
         <span class="water__ripple water__ripple--two"></span>
       </div>
 
-      <header class="masthead">
+      <header class="masthead page-header">
         <a class="wordmark" href="#home" aria-label="PONDUS 首頁">PONDUS</a>
         <a class="about-nav" id="about-link" href="/about.html#home">關於作品</a>
-        <a class="edition gallery-nav" href="/gallery.html">石頭收藏館</a>
+        <a class="gallery-nav" href="/gallery.html">石頭收藏館 <span aria-hidden="true">↗</span></a>
       </header>
 
       <section class="scene scene--home is-active" id="home" aria-labelledby="home-title">
@@ -42,6 +43,7 @@
           <span class="stone-shadow" aria-hidden="true"></span>
           <div class="stone" aria-hidden="true"></div>
           <div class="showcase-stone-slot" id="home-stone-slot" aria-hidden="true"></div>
+          <span class="showcase-stone-drag-target" aria-hidden="true"></span>
         </figure>
 
       </section>
@@ -66,6 +68,7 @@
           <span class="stone-shadow" aria-hidden="true"></span>
           <div class="stone" aria-hidden="true"></div>
           <div class="showcase-stone-slot" id="next-stone-slot" aria-hidden="true"></div>
+          <span class="showcase-stone-drag-target" aria-hidden="true"></span>
         </figure>
       </section>
 
@@ -130,10 +133,6 @@
           <div class="drawing-stage drawing-stage--3d" id="drawing-stage">
             <div class="stone-model-slot" id="stone-model-draw-slot"></div>
           </div>
-          <div class="drawing-view-controls">
-            <p id="drawing-view-status" role="status" aria-live="polite">筆畫只屬於本次作品，不會修改共用模型。繪製視角固定為正面直視；拖曳可留下筆觸。</p>
-          </div>
-
           <div class="drawing-tools">
             <fieldset class="tool-group">
               <legend>畫筆顏色</legend>
@@ -257,7 +256,7 @@
 
       <p class="storage-notice" id="storage-notice" role="status" aria-live="polite" hidden></p>
 
-      <footer class="footer">
+      <footer class="footer page-footer">
         <span>PONDUS</span>
         <span>在我們的池塘，讓重量有處停留。</span>
         <span>© 2026</span>

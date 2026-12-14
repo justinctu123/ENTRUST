@@ -1,0 +1,42 @@
+.page-header,
+.page-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: clamp(26px, 6.25vw, 100px);
+}
+
+.page-header {
+  min-height: 94px;
+  border-bottom: 1px solid rgb(38 54 56 / 10%);
+}
+
+.page-footer {
+  min-height: 60px;
+  border-top: 1px solid rgb(38 54 56 / 10%);
+  color: #596966;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+}
+
+.page-frame--full-bleed {
+  width: 100vw;
+  margin-inline: calc(50% - 50vw);
+}
+
+@media (max-width: 760px) {
+  .page-header,
+  .page-footer {
+    padding-inline: 24px;
+  }
+
+  .page-header {
+    min-height: 72px;
+  }
+
+  .page-footer {
+    font-size: 8px;
+  }
+}

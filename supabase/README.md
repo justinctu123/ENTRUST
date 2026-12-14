@@ -8,7 +8,9 @@ This folder contains the database schema and Edge Functions for PONDUS. The foun
 
 Apply new database migrations with `supabase db push`, and deploy changed Edge Functions with `supabase functions deploy <function-name>` from the project root.
 
-`migrations/20261213010000_stone_model_library.sql` adds the shared GLB model catalog, seeds the ten bundled models, creates the public-read `stone-models` bucket with creator-only uploads, and adds the nullable `stones.model_id` relation. Apply this migration before deploying `complete-deposit` and `manage-stone-model`; the migration and functions in this change have not been applied or deployed.
+`migrations/20261213010000_stone_model_library.sql` adds the shared GLB model catalog, seeds the ten bundled models, creates the public-read `stone-models` bucket with creator-only uploads, and adds the nullable `stones.model_id` relation. Apply this migration before deploying `complete-deposit` and `manage-stone-model`.
+
+`migrations/20261214010000_stone_model_shapes.sql` adds the model shape classification. Apply it first, then deploy `manage-stone-model` and `complete-deposit`, and finally deploy the updated website. Existing models default to `smooth` (圓潤) until creators change them; existing completed stones are not modified. New deposits use the model's current classification at submission time.
 
 When a deposit has no title, `complete-deposit` assigns the next three-digit number using `next_unnamed_stone_title()`. Apply `20261212013000_unnamed_stone_numbering.sql` and deploy the updated `complete-deposit` function together.
 
@@ -43,8 +45,8 @@ Configure `TURNSTILE_SECRET_KEY` before deploying `submit-comment`. The browser 
 
 ## Function request shapes
 
-- `complete-deposit`: `shapeKey`, `materialKey`, `modelId`, `imageType`, `imageBase64`, optional `drawingData`, `title`, `description`, `publicText`, and `galleryVisibility`. The image is limited to PNG/WebP and 3 MB. The model must be active in `stone_models`; completed 3D artwork remains a PNG for existing gallery and exhibition displays.
-- `manage-stone-model`: creator-authenticated `register`, `rename`, `activate`, and `remove` operations. Registration validates the stored GLB 2.0 file, its UV attributes, and its triangle count; removal archives referenced models and permanently removes unused catalog entries.
+- `complete-deposit`: `shapeKey`, `materialKey`, `modelId`, `imageType`, `imageBase64`, optional `drawingData`, `title`, `description`, `publicText`, and `galleryVisibility`. The image is limited to PNG/WebP and 3 MB. The model must be active in `stone_models`; its classification takes precedence over `shapeKey`. Completed 3D artwork remains a PNG for existing gallery and exhibition displays.
+- `manage-stone-model`: creator-authenticated `register`, `update`, `rename`, `activate`, and `remove` operations. `register` accepts `shapeKey` and `update` changes both `modelName` and `shapeKey`; valid shapes are `smooth`, `angular`, and `flat`. Registration validates the stored GLB 2.0 file, its UV attributes, and its triangle count; removal archives referenced models and permanently removes unused catalog entries.
 - `submit-comment`: `stoneId`, optional `authorName`, `body`, and a verified `captchaToken`. Blank names are randomly selected from `comment_aliases`; accepted comments are immediately `approved`.
 - `get-stone-asset`: `stoneId` and optional `assetType` (`preview` or creator-only `drawing`). Successful responses contain a signed URL valid for two minutes.
 

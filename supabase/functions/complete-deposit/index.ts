@@ -1,8 +1,8 @@
 import { createAdminClient } from "../_shared/admin.ts";
 import { corsFor, jsonResponse, readJsonBody, requiredEnv } from "../_shared/http.ts";
 import { consumeRateLimit } from "../_shared/rate-limit.ts";
+import { isStoneShape } from "../_shared/stone-shapes.ts";
 
-const SHAPES = new Set(["smooth", "angular", "flat"]);
 const MATERIALS = new Set(["river", "sand", "slate"]);
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 const MAX_BODY_BYTES = 5 * 1024 * 1024;
@@ -66,10 +66,10 @@ Deno.serve(async (request) => {
   const body: unknown = parsedBody.value;
   if (!isRecord(body)) return jsonResponse({ error: "請求資料格式不正確。" }, 400, cors.headers);
 
-  const shape = body.shapeKey;
+  let shape = body.shapeKey;
   const material = body.materialKey;
   const modelId = body.modelId;
-  if (typeof shape !== "string" || !SHAPES.has(shape)) {
+  if (!isStoneShape(shape)) {
     return jsonResponse({ error: "石頭形狀選項無效。" }, 400, cors.headers);
   }
   if (typeof material !== "string" || !MATERIALS.has(material)) {
@@ -129,7 +129,7 @@ Deno.serve(async (request) => {
   if (typeof modelId === "string") {
     const { data: model, error: modelError } = await admin
       .from("stone_models")
-      .select("id, is_active")
+      .select("id, is_active, shape_key")
       .eq("id", modelId)
       .maybeSingle();
     if (modelError) {
@@ -139,6 +139,11 @@ Deno.serve(async (request) => {
     if (!model?.is_active) {
       return jsonResponse({ error: "這顆石頭已無法使用，請返回重新選擇。" }, 400, cors.headers);
     }
+    if (!isStoneShape(model.shape_key)) {
+      console.error("Deposit model has an invalid shape.", modelId);
+      return jsonResponse({ error: "石頭模型分類無效，請聯絡創作者。" }, 503, cors.headers);
+    }
+    shape = model.shape_key;
   }
 
   const stoneId = crypto.randomUUID();

@@ -1,5 +1,6 @@
 import { completeDeposit } from "./deposit.js";
 import { supabase } from "./supabaseClient.js";
+import { isStoneShape } from "./supabase/functions/_shared/stone-shapes.ts";
 
 const STORAGE_KEY = "entrust.deposit.v1";
 const SHAPES = ["smooth", "angular", "flat"];
@@ -27,7 +28,6 @@ const nextStoneWrap = document.querySelector(".next-stone-wrap");
 const modelOptions = document.getElementById("stone-model-options");
 const modelLibraryStatus = document.getElementById("model-library-status");
 const selectedModelName = document.getElementById("selected-model-name");
-const drawingViewStatus = document.getElementById("drawing-view-status");
 const canvases = [
   document.getElementById("confirm-canvas"),
   document.getElementById("well-canvas"),
@@ -259,7 +259,6 @@ function updateStoneAppearance() {
 
   brushSizeInput.value = String(state.brushSize);
   modelEditor?.setBrush(state.brushColor, state.brushSize);
-  drawingViewStatus.textContent = "筆畫只屬於本次作品，不會修改共用模型。繪製視角固定為正面直視；拖曳可留下筆觸。";
   coverEditor?.setTone(state.material);
 }
 
@@ -393,7 +392,7 @@ async function loadModelLibrary() {
   modelLibraryStatus.textContent = "正在載入石頭模型……";
   const { data, error } = await supabase
     .from("stone_models")
-    .select("id, model_name, asset_kind, asset_path")
+    .select("id, model_name, shape_key, asset_kind, asset_path")
     .eq("is_active", true)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
@@ -407,6 +406,11 @@ async function loadModelLibrary() {
     modelLibraryStatus.textContent = "目前沒有可用的石頭模型。";
     return false;
   }
+  if (data.some((model) => !isStoneShape(model.shape_key))) {
+    console.error("The stone model library contains an invalid shape.");
+    modelLibraryStatus.textContent = "模型分類資料無效，請聯絡創作者。";
+    return false;
+  }
 
   stoneModels = data.map((model) => ({
     ...model,
@@ -417,6 +421,7 @@ async function loadModelLibrary() {
   if (!stoneModels.some((model) => model.id === state.modelId)) {
     state.modelId = stoneModels[0].id;
   }
+  state.shape = stoneModels.find((model) => model.id === state.modelId).shape_key;
   if (state.strokes.length) {
     if (!state.artworkStrokes.length) {
       state.artworkStrokes = state.strokes.map((stroke) => ({
@@ -504,12 +509,18 @@ async function loadSelectedModel() {
 
 async function selectModel(modelId) {
   if (modelId === state.modelId) return;
+  const model = stoneModels.find((item) => item.id === modelId);
+  if (!model) {
+    modelLibraryStatus.textContent = "找不到選擇的石頭模型，請重新整理後再試。";
+    return;
+  }
   if (
     state.artworkStrokes.length &&
     !window.confirm("更換石頭模型會開始新的作品並清除目前圖案，要繼續嗎？")
   ) return;
   saveCurrentModelPose();
   state.modelId = modelId;
+  state.shape = model.shape_key;
   state.artworkStrokes = [];
   state.strokes = [];
   state.confirmed = false;
@@ -534,6 +545,86 @@ function canOpenScene(id) {
   return false;
 }
 
+function setupShowcaseDrag(sceneId, wrap, slot) {
+  const target = wrap.querySelector(".showcase-stone-drag-target");
+  let drag = null;
+  let returnTimer = null;
+
+  function reset(immediate = false) {
+    clearTimeout(returnTimer);
+    returnTimer = null;
+    const pointerId = drag?.pointerId;
+    drag = null;
+    if (pointerId !== undefined && target.hasPointerCapture(pointerId)) {
+      target.releasePointerCapture(pointerId);
+    }
+    wrap.classList.remove("is-dragging");
+    if (immediate) {
+      wrap.classList.remove("is-returning");
+    } else {
+      wrap.classList.add("is-returning");
+      returnTimer = setTimeout(() => {
+        wrap.classList.remove("is-returning");
+        returnTimer = null;
+      }, 650);
+    }
+    wrap.style.removeProperty("--stone-x");
+    wrap.style.removeProperty("--stone-y");
+  }
+
+  target.addEventListener("pointerdown", (event) => {
+    if (
+      currentSceneFromHash() !== sceneId ||
+      drag ||
+      !event.isPrimary ||
+      (event.pointerType === "mouse" && event.button !== 0) ||
+      (wrap.classList.contains("has-3d") && !coverEditor?.hit(event))
+    ) return;
+
+    const movingStone = wrap.classList.contains("has-3d")
+      ? slot
+      : wrap.querySelector(".stone");
+    const position = new DOMMatrixReadOnly(getComputedStyle(movingStone).transform);
+    clearTimeout(returnTimer);
+    returnTimer = null;
+    wrap.style.setProperty("--stone-x", `${position.m41}px`);
+    wrap.style.setProperty("--stone-y", `${position.m42}px`);
+    wrap.classList.remove("is-returning");
+    drag = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      offsetX: position.m41,
+      offsetY: position.m42,
+    };
+    wrap.classList.add("is-dragging");
+    target.setPointerCapture(event.pointerId);
+  });
+
+  target.addEventListener("pointermove", (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const x = drag.offsetX + event.clientX - drag.x;
+    const y = drag.offsetY + event.clientY - drag.y;
+    const distance = Math.hypot(x, y);
+    const limit = Math.min(72, wrap.clientWidth * 0.2);
+    const scale = distance > limit ? limit / distance : 1;
+    wrap.style.setProperty("--stone-x", `${x * scale}px`);
+    wrap.style.setProperty("--stone-y", `${y * scale}px`);
+  });
+
+  function finish(event) {
+    if (drag && event.pointerId === drag.pointerId) reset();
+  }
+
+  target.addEventListener("pointerup", finish);
+  target.addEventListener("pointercancel", finish);
+  target.addEventListener("lostpointercapture", finish);
+  return reset;
+}
+
+const resetHomeStoneDrag = setupShowcaseDrag("home", homeStoneWrap, homeStoneSlot);
+const resetNextStoneDrag = setupShowcaseDrag("next", nextStoneWrap, nextStoneSlot);
+
 function renderScene(id, { replace = false, focus = true } = {}) {
   if (!scenes.has(id)) {
     showStorageNotice("找不到這個畫面，已返回首頁。");
@@ -545,6 +636,8 @@ function renderScene(id, { replace = false, focus = true } = {}) {
     id = state.started ? "select" : "home";
     replace = true;
   }
+  if (id !== "home") resetHomeStoneDrag(true);
+  if (id !== "next") resetNextStoneDrag(true);
 
   for (const [sceneId, scene] of scenes) {
     const active = sceneId === id;
@@ -636,6 +729,7 @@ function resetFlow() {
   previewImage = null;
   if (stoneModels.length) {
     state.modelId = stoneModels[0].id;
+    state.shape = stoneModels[0].shape_key;
     void loadSelectedModel().catch((error) => {
       console.error("Could not reset the stone model.", error);
       showStorageNotice("石頭模型重設失敗，請重新整理頁面後再試。");

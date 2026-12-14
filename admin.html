@@ -19,7 +19,7 @@
     </div>
 
     <main class="gallery-shell admin-shell">
-      <header class="gallery-masthead">
+      <header class="gallery-masthead page-header page-frame--full-bleed">
         <a class="wordmark" href="/index.html" aria-label="回到 PONDUS 首頁">PONDUS</a>
         <a class="gallery-home-link" href="/gallery.html">回到收藏館 <span aria-hidden="true">↗</span></a>
       </header>
@@ -98,6 +98,15 @@
             <label>
               <span>模型名稱</span>
               <input name="model_name" type="text" maxlength="80" placeholder="例如：潮汐石" required>
+            </label>
+            <label>
+              <span>形狀分類</span>
+              <select name="shape_key" required>
+                <option value="">請選擇形狀</option>
+                <option value="smooth">圓潤</option>
+                <option value="angular">稜角</option>
+                <option value="flat">扁平</option>
+              </select>
             </label>
             <label>
               <span>GLB 檔案</span>
@@ -315,7 +324,7 @@
         </section>
       </section>
 
-      <footer class="gallery-footer admin-footer">
+      <footer class="gallery-footer admin-footer page-footer page-frame--full-bleed">
         <span>PONDUS</span>
         <span>管理權限由資料庫 RLS 驗證。</span>
       </footer>

@@ -1,6 +1,7 @@
 import { supabase } from "./supabaseClient.js";
 import { countCharacters } from "./supabase/functions/_shared/comment-rules.ts";
 import { inspectGlb } from "./supabase/functions/_shared/glb-validation.ts";
+import { SHAPE_LABELS, isStoneShape } from "./supabase/functions/_shared/stone-shapes.ts";
 
 const loginPanel = document.getElementById("admin-login-panel");
 const loginForm = document.getElementById("admin-login-form");
@@ -55,7 +56,6 @@ const modelUploadButton = document.getElementById("admin-model-upload-button");
 const modelStatus = document.getElementById("admin-model-status");
 const modelList = document.getElementById("admin-model-list");
 
-const SHAPE_LABELS = { smooth: "圓潤", angular: "稜角", flat: "扁平" };
 const MATERIAL_LABELS = { river: "溪石・霧灰", sand: "砂岩・暖米", slate: "頁岩・深墨" };
 
 let stones = [];
@@ -127,9 +127,22 @@ async function loadCreator(session) {
   loginPanel.hidden = true;
   dashboard.hidden = false;
   document.getElementById("creator-identity").textContent = "已以創作者身分登入";
-  await loadStones();
-  await loadCommentTools();
-  await loadStoneModels();
+  await Promise.all([
+    loadStones().catch((error) => {
+      console.error("Could not initialize creator stones.", error);
+      listStatus.textContent = "無法讀取石頭資料，請稍後重新整理。";
+    }),
+    loadCommentTools().catch((error) => {
+      console.error("Could not initialize creator comment tools.", error);
+      commentSettingsStatus.textContent = "無法讀取留言設定，請稍後重新整理。";
+      commentTermsStatus.textContent = "無法讀取敏感詞清單。";
+      commentAliasesStatus.textContent = "無法讀取隨機署名詞庫。";
+    }),
+    loadStoneModels().catch((error) => {
+      console.error("Could not initialize creator stone models.", error);
+      modelStatus.textContent = "無法讀取模型庫，請稍後重新整理。";
+    }),
+  ]);
 }
 
 async function signOut() {
@@ -382,7 +395,7 @@ async function loadStoneModels() {
   modelStatus.textContent = "正在讀取共用模型庫……";
   const { data, error } = await supabase
     .from("stone_models")
-    .select("id, model_name, asset_kind, asset_path, is_active, is_builtin, created_at")
+    .select("id, model_name, shape_key, asset_kind, asset_path, is_active, is_builtin, created_at")
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
 
@@ -414,6 +427,17 @@ function renderStoneModels() {
     nameInput.setAttribute("aria-label", `${model.model_name} 模型名稱`);
     nameLabel.append(nameCaption, nameInput);
 
+    const shapeLabel = document.createElement("label");
+    shapeLabel.className = "admin-model-shape";
+    const shapeCaption = adminTextElement("span", "", "形狀分類");
+    const shapeSelect = document.createElement("select");
+    shapeSelect.setAttribute("aria-label", `${model.model_name} 形狀分類`);
+    for (const [value, label] of Object.entries(SHAPE_LABELS)) {
+      shapeSelect.add(new Option(label, value));
+    }
+    shapeSelect.value = model.shape_key;
+    shapeLabel.append(shapeCaption, shapeSelect);
+
     const details = adminTextElement(
       "p",
       "admin-model-meta",
@@ -421,22 +445,23 @@ function renderStoneModels() {
     );
     const actions = document.createElement("div");
     actions.className = "admin-model-actions";
-    const renameButton = adminTextElement("button", "text-button", "儲存名稱");
+    const renameButton = adminTextElement("button", "text-button", "儲存模型資料");
     renameButton.type = "button";
     renameButton.addEventListener("click", async () => {
       renameButton.disabled = true;
-      modelStatus.textContent = "正在更新模型名稱……";
+      modelStatus.textContent = "正在更新模型資料……";
       try {
         await invokeModelManager({
-          operation: "rename",
+          operation: "update",
           modelId: model.id,
           modelName: nameInput.value,
+          shapeKey: shapeSelect.value,
         });
-        modelStatus.textContent = "模型名稱已更新，所有訪客會看到新名稱。";
         await loadStoneModels();
+        modelStatus.textContent = "模型資料已更新；新作品會使用更新後的分類。";
       } catch (error) {
-        console.error("Stone model rename request failed.", error);
-        modelStatus.textContent = error instanceof Error ? error.message : "模型名稱更新失敗。";
+        console.error("Stone model update request failed.", error);
+        modelStatus.textContent = error instanceof Error ? error.message : "模型資料更新失敗。";
       } finally {
         renameButton.disabled = false;
       }
@@ -486,7 +511,7 @@ function renderStoneModels() {
     });
 
     actions.append(renameButton, removeButton);
-    row.append(nameLabel, details, actions);
+    row.append(nameLabel, shapeLabel, details, actions);
     return row;
   });
   modelList.replaceChildren(...rows);
@@ -496,8 +521,13 @@ modelUploadForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const file = modelUploadForm.elements.model_file.files?.[0];
   const modelName = modelUploadForm.elements.model_name.value.trim();
+  const shapeKey = modelUploadForm.elements.shape_key.value;
   if (!file) {
     modelStatus.textContent = "請選擇一個 GLB 檔案。";
+    return;
+  }
+  if (!isStoneShape(shapeKey)) {
+    modelStatus.textContent = "請選擇有效的石頭形狀分類。";
     return;
   }
 
@@ -527,7 +557,7 @@ modelUploadForm.addEventListener("submit", async (event) => {
   }
 
   try {
-    await invokeModelManager({ operation: "register", modelName, assetPath });
+    await invokeModelManager({ operation: "register", modelName, assetPath, shapeKey });
     modelUploadForm.reset();
     modelStatus.textContent = "模型已加入共用模型庫，訪客重新載入選石頁後即可使用。";
     await loadStoneModels();

@@ -1,4 +1,5 @@
 @import "@fontsource-variable/noto-sans-tc";
+@import "./site-frame.css";
 
 :root {
   color-scheme: light;
@@ -13,6 +14,10 @@
   --stone-neutral: #d6d1c7;
   --stone-preview-background: #f0f1ef;
   --line: rgb(41 52 50 / 20%);
+  --pondus-background:
+    radial-gradient(ellipse 76% 68% at 74% 48%, rgb(133 184 210 / 28%), transparent 100%),
+    radial-gradient(ellipse 66% 58% at 16% 12%, rgb(255 253 248 / 74%), transparent 100%),
+    linear-gradient(135deg, #e8f1ef 0%, #deebf0 50%, #d2e6ee 100%);
   font-family: "Noto Sans TC Variable", "PingFang TC", "Microsoft JhengHei", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -121,21 +126,6 @@ a:focus-visible {
   transform: scale(0.72, 0.48);
 }
 
-.masthead,
-.footer {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.masthead {
-  min-height: 94px;
-  padding: 0 clamp(26px, 6.25vw, 100px);
-  border-bottom: 1px solid rgb(38 54 56 / 10%);
-}
-
 .wordmark {
   display: flex;
   align-items: center;
@@ -145,20 +135,27 @@ a:focus-visible {
   letter-spacing: 0.13em;
 }
 
-.edition,
 .eyebrow,
-.stone-wrap figcaption,
-.footer {
+.stone-wrap figcaption {
   font-size: 10px;
   letter-spacing: 0.14em;
 }
 
-.edition {
+.gallery-nav {
   color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-decoration: none;
 }
 
-.gallery-nav {
-  text-decoration: none;
+.gallery-nav:hover {
+  color: var(--accent-dark);
+}
+
+@media (max-width: 640px) {
+  .gallery-nav {
+    font-size: 10px;
+  }
 }
 
 .about-nav {
@@ -311,7 +308,7 @@ h1 {
     radial-gradient(ellipse at 48% 52%, #b4a991 0%, #a39781 42%, #827d70 73%, #676d65 100%);
   box-shadow: inset 12px 10px 24px rgb(255 255 255 / 32%), inset -14px -18px 26px rgb(39 52 50 / 28%), 0 32px 38px rgb(57 77 77 / 20%);
   transform: translate3d(var(--stone-x, 0), var(--stone-y, 0), 0) rotate(-8deg);
-  animation: stone-float 7s ease-in-out infinite;
+  animation: stone-float 6s ease-in-out infinite;
   transition: transform 450ms cubic-bezier(0.2, 0.65, 0.3, 1);
 }
 
@@ -323,6 +320,9 @@ h1 {
   height: 100%;
   min-height: 0;
   pointer-events: none;
+  animation: stone-float 6s ease-in-out infinite;
+  transform: translate3d(var(--stone-x, 0), var(--stone-y, 0), 0);
+  transition: transform 650ms cubic-bezier(0.2, 1.35, 0.35, 1);
 }
 
 .showcase-stone-slot .stone-model-viewport {
@@ -335,6 +335,29 @@ h1 {
 
 .stone-wrap.has-3d .stone {
   opacity: 0;
+}
+
+.showcase-stone-drag-target {
+  position: absolute;
+  z-index: 3;
+  width: 58%;
+  height: 48%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.stone-wrap.is-dragging .stone,
+.stone-wrap.is-dragging .showcase-stone-slot {
+  transition: none;
+}
+
+.stone-wrap.is-dragging :is(.stone, .showcase-stone-slot),
+.stone-wrap.is-returning :is(.stone, .showcase-stone-slot) {
+  animation-play-state: paused;
+}
+
+.stone-wrap.is-dragging .showcase-stone-drag-target {
+  cursor: grabbing;
 }
 
 .stone::before,
@@ -372,7 +395,7 @@ h1 {
   border-radius: 50%;
   background: rgb(70 100 101 / 17%);
   filter: blur(16px);
-  animation: shadow-breathe 7s ease-in-out infinite;
+  animation: shadow-breathe 6s ease-in-out infinite;
 }
 
 .stone-wrap figcaption {
@@ -380,15 +403,6 @@ h1 {
   right: 10%;
   bottom: 3%;
   color: var(--muted);
-}
-
-.footer {
-  min-height: 60px;
-  padding: 0 clamp(26px, 6.25vw, 100px);
-  border-top: 1px solid rgb(38 54 56 / 10%);
-  color: var(--muted);
-  font-family: Georgia, "Noto Serif TC Variable", "Noto Serif TC", serif;
-  font-size: 9px;
 }
 
 .scene--next {
@@ -480,7 +494,6 @@ h2 {
 .selection-controls {
   display: grid;
   gap: 30px;
-  transform: translateX(clamp(-32px, -2.4vw, -12px));
 }
 
 .choice-group,
@@ -787,24 +800,6 @@ h2 {
   min-height: 0;
 }
 
-.drawing-view-controls {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 18px;
-  padding: 12px 18px;
-  border: 1px solid rgb(255 255 255 / 78%);
-  border-radius: 18px;
-  background: rgb(255 255 255 / 48%);
-}
-
-.drawing-view-controls p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.7;
-}
-
 .drawing-stone[data-model-id] {
   aspect-ratio: 4 / 3;
   clip-path: none;
@@ -1032,7 +1027,7 @@ h2 {
 
 @keyframes stone-float {
   0%, 100% { translate: 0 0; }
-  50% { translate: 0 -8px; }
+  50% { translate: 0 -10px; }
 }
 
 @keyframes shadow-breathe {
@@ -1068,15 +1063,6 @@ h2 {
 }
 
 @media (max-width: 760px) {
-  .masthead {
-    min-height: 72px;
-    padding-inline: 24px;
-  }
-
-  .edition {
-    font-size: 9px;
-  }
-
   .scene,
   .scene--home,
   .scene--next {
@@ -1127,12 +1113,6 @@ h2 {
   .stone-wrap figcaption {
     right: 6%;
     bottom: 0;
-  }
-
-  .footer {
-    min-height: 60px;
-    padding-inline: 24px;
-    font-size: 8px;
   }
 
   .footer span:nth-child(2) {
@@ -1186,7 +1166,6 @@ h2 {
 
   .selection-controls {
     gap: 20px;
-    transform: none;
   }
 
   .stone-preview-wrap {
@@ -1214,13 +1193,6 @@ h2 {
     height: clamp(280px, 42vh, 380px);
     min-height: 280px;
     padding: 2px;
-  }
-
-  .drawing-view-controls {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 8px;
-    padding: 14px;
   }
 
   .drawing-stone {
@@ -1261,6 +1233,12 @@ h2 {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+
+  .stone,
+  .showcase-stone-slot,
+  .stone-shadow {
+    animation: none;
+  }
 }
 
 /* Rounded, warm controls balance the existing water-and-stone artwork. */
@@ -1281,17 +1259,7 @@ a:focus-visible {
 }
 
 .site-shell:has(.scene) {
-  background:
-    radial-gradient(ellipse 76% 68% at 74% 48%, rgb(133 184 210 / 28%), transparent 100%),
-    radial-gradient(ellipse 66% 58% at 16% 12%, rgb(255 253 248 / 74%), transparent 100%),
-    linear-gradient(135deg, #e8f1ef 0%, #deebf0 50%, #d2e6ee 100%);
-}
-
-.edition {
-  padding: 8px 13px;
-  border: 1px solid rgb(41 58 59 / 9%);
-  border-radius: 999px;
-  background: rgb(255 251 245 / 58%);
+  background: var(--pondus-background);
 }
 
 .eyebrow > span {
@@ -1434,6 +1402,7 @@ a:focus-visible {
 }
 
 .drawing-tools {
+  margin-top: 24px;
   padding: 18px 22px;
   border: 1px solid rgb(255 255 255 / 78%);
   border-radius: 24px;
@@ -1457,6 +1426,10 @@ a:focus-visible {
   border-radius: 0;
   background: transparent;
   box-shadow: none;
+}
+
+#select .flow-actions {
+  padding-inline: 0;
 }
 
 .text-button {
@@ -1511,12 +1484,6 @@ a:focus-visible {
 }
 
 @media (max-width: 760px) {
-  .edition {
-    max-width: 150px;
-    padding: 7px 10px;
-    text-align: center;
-  }
-
   .next-card {
     width: auto;
     padding: 24px 20px;
@@ -1582,7 +1549,7 @@ a:focus-visible {
 }
 
 .scene--next .next-card {
-  top: 17%;
+  top: calc((100svh - 154px) * 0.17);
   left: 16.4%;
   width: min(410px, 40vw);
   padding: 0;
@@ -1614,7 +1581,7 @@ a:focus-visible {
   }
 
   .scene--next .next-card {
-    top: 8%;
+    top: calc(max(690px, 100svh - 132px) * 0.08);
     left: 10%;
     right: auto;
     width: 80%;
@@ -1778,7 +1745,7 @@ a:focus-visible {
     flex-wrap: nowrap;
     gap: 8px;
     margin-top: 24px;
-    padding: 12px;
+    padding: 12px 0;
   }
 
   #select .flow-actions .text-button {

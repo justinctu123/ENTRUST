@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/exhibition.css">
     <script type="module" src="/exhibition.js"></script>
+    <script type="module" src="/ripple.js"></script>
   </head>
   <body class="exhibition-body">
     <div class="water" aria-hidden="true">
@@ -18,11 +19,11 @@
     </div>
 
     <main class="exhibition-shell">
-      <header class="exhibition-masthead">
+      <header class="exhibition-masthead page-header">
         <a class="wordmark" href="/index.html" aria-label="回到 PONDUS 首頁">PONDUS</a>
         <p>每一份心意，都在水面停留。</p>
         <nav class="exhibition-header-links" aria-label="頁面導覽">
-          <a class="exhibition-page-link" href="/gallery.html">石頭收藏館</a>
+          <a class="exhibition-page-link" href="/gallery.html">石頭收藏館 <span aria-hidden="true">↗</span></a>
         </nav>
       </header>
 
@@ -33,7 +34,7 @@
         正在聆聽水面的回聲……
       </p>
 
-      <footer class="exhibition-footer">
+      <footer class="exhibition-footer page-footer">
         <span>PONDUS</span>
         <span>在我們的池塘，讓重量有處停留。</span>
       </footer>
