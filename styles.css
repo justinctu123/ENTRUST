@@ -1043,7 +1043,7 @@ h2 {
 
 @keyframes stone-float {
   0%, 100% { translate: 0 0; }
-  50% { translate: 0 -10px; }
+  50% { translate: 0 -30px; }
 }
 
 @keyframes shadow-breathe {
