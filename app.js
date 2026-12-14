@@ -590,14 +590,24 @@ function setupShowcaseDrag(sceneId, wrap, slot) {
     wrap.style.setProperty("--stone-x", `${position.m41}px`);
     wrap.style.setProperty("--stone-y", `${position.m42}px`);
     wrap.classList.remove("is-returning");
+    wrap.classList.add("is-dragging");
+    const bounds = wrap.classList.contains("has-3d")
+      ? coverEditor?.getScreenBounds()
+      : movingStone.getBoundingClientRect();
+    if (!bounds) {
+      console.error("Could not determine the showcase stone bounds.");
+      showStorageNotice("封面石頭暫時無法拖曳，請重新整理後再試。");
+      reset(true);
+      return;
+    }
     drag = {
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       offsetX: position.m41,
       offsetY: position.m42,
+      bounds,
     };
-    wrap.classList.add("is-dragging");
     target.setPointerCapture(event.pointerId);
   });
 
@@ -605,11 +615,19 @@ function setupShowcaseDrag(sceneId, wrap, slot) {
     if (!drag || event.pointerId !== drag.pointerId) return;
     const x = drag.offsetX + event.clientX - drag.x;
     const y = drag.offsetY + event.clientY - drag.y;
-    const distance = Math.hypot(x, y);
-    const limit = Math.min(72, wrap.clientWidth * 0.2);
-    const scale = distance > limit ? limit / distance : 1;
-    wrap.style.setProperty("--stone-x", `${x * scale}px`);
-    wrap.style.setProperty("--stone-y", `${y * scale}px`);
+    const viewport = window.visualViewport;
+    const left = viewport?.offsetLeft ?? 0;
+    const top = viewport?.offsetTop ?? 0;
+    const right = left + (viewport?.width ?? window.innerWidth);
+    const bottom = top + (viewport?.height ?? window.innerHeight);
+    const minX = drag.offsetX + left + 1 - drag.bounds.left;
+    const maxX = drag.offsetX + right - 1 - drag.bounds.right;
+    const minY = drag.offsetY + top + 1 - drag.bounds.top;
+    const maxY = drag.offsetY + bottom - 1 - drag.bounds.bottom;
+    const clampedX = minX > maxX ? (minX + maxX) / 2 : Math.max(minX, Math.min(maxX, x));
+    const clampedY = minY > maxY ? (minY + maxY) / 2 : Math.max(minY, Math.min(maxY, y));
+    wrap.style.setProperty("--stone-x", `${clampedX}px`);
+    wrap.style.setProperty("--stone-y", `${clampedY}px`);
   });
 
   function finish(event) {

@@ -267,6 +267,31 @@ export class StoneModelEditor {
     this.renderer.render(this.scene, this.camera);
   }
 
+  getScreenBounds() {
+    if (!this.currentModel) return null;
+    const canvasBounds = this.renderer.domElement.getBoundingClientRect();
+    if (!canvasBounds.width || !canvasBounds.height) return null;
+
+    this.scene.updateMatrixWorld(true);
+    this.camera.updateMatrixWorld();
+    const vertex = new THREE.Vector3();
+    const bounds = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+    this.currentModel.traverseVisible((object) => {
+      if (!object.isMesh || !object.geometry.attributes.position) return;
+      const position = object.geometry.attributes.position;
+      for (let index = 0; index < position.count; index += 1) {
+        object.getVertexPosition(index, vertex).applyMatrix4(object.matrixWorld).project(this.camera);
+        const x = canvasBounds.left + (vertex.x + 1) * canvasBounds.width / 2;
+        const y = canvasBounds.top + (1 - vertex.y) * canvasBounds.height / 2;
+        bounds.left = Math.min(bounds.left, x);
+        bounds.right = Math.max(bounds.right, x);
+        bounds.top = Math.min(bounds.top, y);
+        bounds.bottom = Math.max(bounds.bottom, y);
+      }
+    });
+    return Number.isFinite(bounds.left) ? bounds : null;
+  }
+
   hit(event) {
     if (!this.currentModel) return null;
     const bounds = this.renderer.domElement.getBoundingClientRect();

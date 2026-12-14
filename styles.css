@@ -581,6 +581,24 @@ h2 {
   letter-spacing: 0.14em;
 }
 
+@media (min-width: 761px) {
+  #select .selection-layout {
+    --model-legend-height: 16px;
+    --model-legend-gap: 12px;
+    align-items: start;
+  }
+
+  #select .choice-group:first-child legend {
+    margin-bottom: var(--model-legend-gap);
+    line-height: var(--model-legend-height);
+  }
+
+  #select .stone-preview-wrap {
+    align-self: start;
+    margin-top: calc(var(--model-legend-height) + var(--model-legend-gap));
+  }
+}
+
 .stone-model-slot {
   width: 100%;
   height: 100%;
@@ -896,10 +914,8 @@ h2 {
 }
 
 .drawing-stone--confirm[data-model-id] {
-  border: 1px solid rgb(38 54 56 / 8%);
-  border-radius: 20px;
-  background: #f8f9f7;
-  box-shadow: 0 12px 30px rgb(38 54 56 / 7%);
+  background: transparent;
+  box-shadow: none;
 }
 
 .well-page {

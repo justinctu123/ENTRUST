@@ -9,21 +9,12 @@
   background: radial-gradient(
     ellipse closest-side,
     transparent 78%,
-    rgb(255 255 255 / 28%) 88%,
-    rgb(101 143 154 / 12%) 93%,
+    rgb(255 255 255 / 25%) 88%,
+    rgb(101 143 154 / 8%) 93%,
     transparent 100%
   );
-  -webkit-mask-image: radial-gradient(ellipse closest-side, transparent 78%, #000 89%, transparent 100%);
-  mask-image: radial-gradient(ellipse closest-side, transparent 78%, #000 89%, transparent 100%);
-  -webkit-backdrop-filter: blur(1.5px);
-  backdrop-filter: blur(1.5px);
   pointer-events: none;
   animation: pondus-ripple-expand 2s ease-out forwards;
-}
-
-.pondus-ripple--refract {
-  -webkit-backdrop-filter: url("#pondus-ripple-refraction");
-  backdrop-filter: url("#pondus-ripple-refraction");
 }
 
 @keyframes pondus-ripple-expand {
