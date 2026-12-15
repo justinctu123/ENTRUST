@@ -2,17 +2,21 @@ import { supabase } from "../supabaseClient.js";
 
 const PAGE_SIZE = 100;
 const previewUrls = new Map();
+const STONE_COLUMNS = "id, shape_key, material_key, title, public_text, completed_at";
 
-export async function loadExhibitionStones() {
+export async function loadExhibitionStones(since = null) {
   const stones = [];
 
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await supabase
+    let query = supabase
       .from("stones")
-      .select("id, shape_key, material_key, base_color, title, public_text, gallery_visibility, display_enabled, completed_at")
+      .select(STONE_COLUMNS)
       .eq("gallery_visibility", "public")
       .eq("display_enabled", true)
       .order("completed_at", { ascending: true })
+      .order("id", { ascending: true });
+    if (since) query = query.gte("completed_at", since);
+    const { data, error } = await query
       .range(offset, offset + PAGE_SIZE - 1);
 
     if (error) throw error;

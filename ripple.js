@@ -2,7 +2,7 @@ import "./ripple.css";
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const activeRipples = new Set();
-const excludedTargets = "input, textarea, select, option, label, [contenteditable]:not([contenteditable='false']), #drawing-stage, .lab-stage";
+const excludedTargets = "input, textarea, select, option, label, [contenteditable]:not([contenteditable='false']), #drawing-stage, .lab-stage, .exhibition-stone";
 let pointer = null;
 
 function removeRipple(ripple) {

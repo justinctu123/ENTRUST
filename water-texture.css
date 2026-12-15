@@ -1,0 +1,38 @@
+:root {
+  --pondus-background:
+    radial-gradient(ellipse 76% 68% at 74% 48%, rgb(133 184 210 / 28%), transparent 100%),
+    radial-gradient(ellipse 66% 58% at 16% 12%, rgb(255 253 248 / 74%), transparent 100%),
+    linear-gradient(135deg, #e8f1ef 0%, #deebf0 50%, #d2e6ee 100%);
+}
+
+.site-shell::before,
+.gallery-body::before,
+.exhibition-shell::before,
+.stone-lab-body::before {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  background:
+    url("/paper-grain.svg") 0 0 / 288px 288px repeat,
+    url("/water-rings.svg") center / cover no-repeat;
+  content: "";
+  pointer-events: none;
+}
+
+.site-shell::before,
+.exhibition-shell::before {
+  z-index: -1;
+}
+
+.exhibition-shell::before {
+  position: absolute;
+}
+
+.stone-lab-body {
+  background: var(--pondus-background);
+}
+
+.stone-lab {
+  position: relative;
+  z-index: 1;
+}

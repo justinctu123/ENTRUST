@@ -26,13 +26,13 @@
 
       <section class="scene scene--home is-active" id="home" aria-labelledby="home-title">
         <div class="scene__content">
-          <p class="eyebrow"><span></span> 一個安放心願的地方</p>
-          <p class="home-kicker" aria-hidden="true">OUR POND / A PLACE FOR WISHES</p>
+          <p class="eyebrow"><span></span> 一個關於重量與願望的地方</p>
+          <p class="home-kicker" aria-hidden="true">A POND FOR US / A PLACE FOR EVERY WISH</p>
           <h1 class="home-title" id="home-title" tabindex="-1">PONDUS</h1>
           <p class="intro">
-            有些願望，帶著期待，也帶著重量。<br>
-            把難以言說的心事寄託在石頭上，<br>
-            讓湖水陪你承接。
+            取自於拉丁文的「重量」，<br>
+            也結合 POND 與 US<br>
+            象徵一座屬於我們的池塘。
           </p>
           <button class="begin-button" type="button" data-action="begin">
             <span>開始寄託</span>
@@ -45,17 +45,22 @@
           <div class="showcase-stone-slot" id="home-stone-slot" aria-hidden="true"></div>
           <span class="showcase-stone-drag-target" aria-hidden="true"></span>
         </figure>
-
+        <div class="home-note">
+          <p>在這裡，你可以將心事寄託於石頭，讓願望隨著水流傳遞。</p>
+          <p>每一顆石頭都承載了一段故事，而每一次相遇。都讓原本獨自承受的重量，有了被分享的可能。</p>
+        </div>
       </section>
 
       <section class="scene scene--next" id="next" aria-labelledby="next-title" aria-hidden="true">
         <div class="next-card">
           <p class="eyebrow"><span></span> 在這裡，慢一點也沒關係</p>
-          <h2 id="next-title" tabindex="-1">先替心願，<br>找一個可以停留的地方。</h2>
+          <h2 id="next-title" tabindex="-1"><span>LET THE WATER</span><br>HOLD IT</h2>
           <p class="next-copy">
-            不必急著說清楚，也不必知道答案。<br>
-            想像把那件事輕輕放進石頭裡，<br>
-            讓水替你保管一會兒。
+            每顆石頭都有自己的重量，就像每個人心中都有一些難以言說的願望與心事。
+          </p>
+          <p class="next-copy">
+            我們相信，不是所有情緒都需要被解決，也不是每個願望都必須立刻被實現。
+            有時候，我們只是需要一個地方，讓那些沉重的事物得以停留。
           </p>
           <button class="begin-button" type="button" data-action="start-deposit">
             <span>開始選石</span>
@@ -76,7 +81,7 @@
         <div class="flow-page">
           <header class="flow-heading">
             <p class="eyebrow"><span></span> 01 / 選擇</p>
-            <h2 id="select-title" tabindex="-1">挑一顆願意承接心意的石頭</h2>
+            <h2 id="select-title" tabindex="-1">FIND YOUR STONE</h2>
             <p>選擇石頭模型與色調，沒有標準答案。</p>
           </header>
 
@@ -126,14 +131,27 @@
         <div class="flow-page">
           <header class="flow-heading">
             <p class="eyebrow"><span></span> 02 / 描繪</p>
-            <h2 id="draw-title" tabindex="-1">讓心意慢慢浮現</h2>
-            <p>繪製面固定為正面直視。拖曳可留下筆觸，繪圖時無法旋轉石頭。</p>
+            <h2 id="draw-title" tabindex="-1">GIVE YOUR FEELING A SHAPE</h2>
+            <p>觸碰石頭即可繪畫；在空白處雙指縮放，或使用下方按鈕調整大小。</p>
           </header>
 
           <div class="drawing-stage drawing-stage--3d" id="drawing-stage">
             <div class="stone-model-slot" id="stone-model-draw-slot"></div>
           </div>
+          <div class="drawing-zoom" role="group" aria-label="石頭縮放">
+            <button type="button" data-action="zoom-out" aria-label="縮小石頭">−</button>
+            <output id="drawing-zoom-level" aria-live="polite">100%</output>
+            <button type="button" data-action="zoom-in" aria-label="放大石頭">＋</button>
+            <button type="button" data-action="zoom-reset">重設</button>
+          </div>
           <div class="drawing-tools">
+            <fieldset class="tool-group">
+              <legend>工具</legend>
+              <div class="drawing-tool-options">
+                <button class="drawing-tool is-selected" type="button" data-drawing-tool="brush" aria-pressed="true">畫筆</button>
+                <button class="drawing-tool" type="button" data-drawing-tool="eraser" aria-pressed="false">橡皮擦</button>
+              </div>
+            </fieldset>
             <fieldset class="tool-group">
               <legend>畫筆顏色</legend>
               <div class="color-options">
@@ -141,6 +159,10 @@
                 <button class="color-swatch" type="button" data-color="#f5f0e5" aria-label="米白" aria-pressed="false"></button>
                 <button class="color-swatch" type="button" data-color="#779b9a" aria-label="水藍" aria-pressed="false"></button>
                 <button class="color-swatch" type="button" data-color="#a57762" aria-label="陶土" aria-pressed="false"></button>
+                <button class="color-swatch" type="button" data-color="#a7b59d" aria-label="苔綠" aria-pressed="false"></button>
+                <button class="color-swatch" type="button" data-color="#d2b5a6" aria-label="柔粉" aria-pressed="false"></button>
+                <button class="color-swatch" type="button" data-color="#b9a8b7" aria-label="霧紫" aria-pressed="false"></button>
+                <button class="color-swatch" type="button" data-color="#c9b884" aria-label="淡金" aria-pressed="false"></button>
               </div>
             </fieldset>
             <label class="tool-group brush-control" for="brush-size">
@@ -149,7 +171,7 @@
             </label>
             <div class="tool-actions">
               <button class="text-button" type="button" data-action="undo-stroke">復原上一筆</button>
-              <button class="text-button" type="button" data-action="clear-drawing">清除圖案</button>
+              <button class="text-button clear-drawing-button" type="button" data-action="clear-drawing">清除圖案</button>
             </div>
           </div>
 
@@ -166,7 +188,7 @@
         <div class="flow-page">
           <header class="flow-heading">
             <p class="eyebrow"><span></span> 03 / 命名與說明</p>
-            <h2 id="author-title" tabindex="-1">為這顆石頭留下名字</h2>
+            <h2 id="author-title" tabindex="-1">WHAT IS HOLD</h2>
             <p>寫下作品名稱與想分享的心意。</p>
           </header>
           <form class="artwork-form" id="artwork-form">
@@ -195,7 +217,7 @@
         <div class="flow-page flow-page--centered">
           <header class="flow-heading">
             <p class="eyebrow"><span></span> 04 / 確認</p>
-            <h2 id="confirm-title" tabindex="-1">這就是你想寄託的模樣嗎？</h2>
+            <h2 id="confirm-title" tabindex="-1">A LITTLE PIECE OF YOU</h2>
             <p>如果還想調整，可以返回修改作品資訊或繪圖。</p>
           </header>
           <div class="drawing-stage drawing-stage--confirm">

@@ -1,5 +1,6 @@
 @import "@fontsource-variable/noto-sans-tc";
 @import "./site-frame.css";
+@import "./water-texture.css";
 
 :root {
   color-scheme: light;

@@ -1,5 +1,6 @@
 const SHAPE_LABELS = { smooth: "圓潤", angular: "稜角", flat: "扁平" };
 const MATERIAL_LABELS = { river: "溪石・霧灰", sand: "砂岩・暖米", slate: "頁岩・深墨" };
+export const DEFAULT_COLLISION_RADIUS = 0.32;
 
 function seededRandom(value) {
   let seed = 2166136261;
@@ -21,15 +22,18 @@ function distanceBetween(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
+export function getStoneSize(width, height, count) {
+  return Math.max(77, Math.min(264, Math.sqrt(width * height / Math.max(count, 1)) * 0.902));
+}
+
 function placeStones(stones, width, height) {
   const random = seededRandom(stones.map((stone) => stone.id).join("|"));
-  const areaSize = Math.sqrt((width * height) / Math.max(stones.length, 1));
   const positions = [];
   const grid = new Map();
-  const gridSize = 140;
+  const gridSize = 240;
 
   for (const stone of stones) {
-    const size = Math.max(34, Math.min(132, areaSize * (0.44 + random() * 0.12)));
+    const size = getStoneSize(width, height, stones.length);
     const halfSize = size * 0.5;
     let best = null;
     let bestDistance = -Infinity;
@@ -49,7 +53,7 @@ function placeStones(stones, width, height) {
           for (const position of grid.get(`${x}:${y}`) || []) {
             clearance = Math.min(
               clearance,
-              distanceBetween(candidate, position) - (size + position.size) * 0.27,
+              distanceBetween(candidate, position) - (size + position.size) * DEFAULT_COLLISION_RADIUS,
             );
           }
         }
@@ -88,7 +92,7 @@ function findOpenPosition(stone, size, items, width, height) {
     };
     const clearance = items.reduce((minimum, item) => Math.min(
       minimum,
-      distanceBetween(candidate, item) - (size + item.size) * 0.27,
+      distanceBetween(candidate, item) - (size + item.size) * DEFAULT_COLLISION_RADIUS,
     ), Infinity);
 
     if (clearance > bestDistance) {
@@ -101,22 +105,17 @@ function findOpenPosition(stone, size, items, width, height) {
   return best || { x: width / 2, y: height / 2, size };
 }
 
-export function createStoneField(field, stones, onPreviewNeeded) {
+export function createStoneField(field, stones, onPreviewNeeded, getCollisionShape = () => undefined) {
   const initialBounds = field.getBoundingClientRect();
   const positions = placeStones(stones, initialBounds.width, initialBounds.height);
   const items = [];
-  const previewObserver = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      previewObserver.unobserve(entry.target);
-      onPreviewNeeded(
-        entry.target.dataset.stoneId,
-        entry.target.querySelector("img"),
-      );
-    }
-  }, { rootMargin: "180px" });
+  const images = new Map();
 
   field.replaceChildren();
+
+  function updateLabel(button, stone) {
+    button.setAttribute("aria-label", `${stone.title}，輕觸推動，長按或按 Enter 查看資訊`);
+  }
 
   function appendStone(stone, position, arriving = false) {
     const button = document.createElement("button");
@@ -127,27 +126,38 @@ export function createStoneField(field, stones, onPreviewNeeded) {
     button.dataset.stoneId = stone.id;
     button.dataset.shape = stone.shape_key;
     button.dataset.material = stone.material_key;
-    button.setAttribute(
-      "aria-label",
-      `查看石頭：${stone.title}，${SHAPE_LABELS[stone.shape_key] || "石頭"}，${MATERIAL_LABELS[stone.material_key] || "未知質地"}`,
-    );
+    updateLabel(button, stone);
     button.style.setProperty("--stone-size", `${position.size}px`);
     button.style.setProperty("--stone-x", `${position.x}px`);
     button.style.setProperty("--stone-y", `${position.y}px`);
 
     const surface = document.createElement("span");
     surface.className = "exhibition-stone__surface";
-    const image = document.createElement("img");
-    image.alt = "";
-    image.loading = "lazy";
-    image.decoding = "async";
-    image.dataset.stoneId = stone.id;
+    let image = images.get(stone.id);
+    if (!image) {
+      image = document.createElement("img");
+      image.alt = "";
+      image.decoding = "async";
+      image.dataset.stoneId = stone.id;
+      images.set(stone.id, image);
+      onPreviewNeeded(stone.id, image);
+    } else if (image.hidden) {
+      onPreviewNeeded(stone.id, image);
+    }
     surface.append(image);
-    previewObserver.observe(button);
 
     button.append(surface);
     field.append(button);
-    const item = { stone, element: button, x: position.x, y: position.y, size: position.size };
+    if (images.size > 60) {
+      for (const [id, cached] of images) {
+        if (!cached.isConnected) images.delete(id);
+        if (images.size <= 60) break;
+      }
+    }
+    const item = {
+      stone, element: button, x: position.x, y: position.y, size: position.size,
+      collisionShape: getCollisionShape(image),
+    };
     items.push(item);
 
     if (arriving) {
@@ -163,12 +173,15 @@ export function createStoneField(field, stones, onPreviewNeeded) {
 
   return {
     items,
+    updateStone(stone) {
+      const item = items.find((entry) => entry.stone.id === stone.id);
+      if (!item) return;
+      item.stone = stone;
+      updateLabel(item.element, stone);
+    },
     addStone(stone, { arriveFromCenter = false, arrivalIndex = 0 } = {}) {
       const bounds = field.getBoundingClientRect();
-      const size = Math.max(
-        34,
-        Math.min(132, Math.sqrt((bounds.width * bounds.height) / (items.length + 1)) * 0.48),
-      );
+      const size = getStoneSize(bounds.width, bounds.height, items.length + 1);
       let position;
       if (arriveFromCenter) {
         const angle = arrivalIndex * 2.4;
@@ -187,12 +200,11 @@ export function createStoneField(field, stones, onPreviewNeeded) {
       const index = items.findIndex((item) => item.stone.id === stoneId);
       if (index < 0) return null;
       const [item] = items.splice(index, 1);
-      previewObserver.unobserve(item.element);
       item.element.remove();
       return item;
     },
     destroy() {
-      previewObserver.disconnect();
+      images.clear();
     },
   };
 }

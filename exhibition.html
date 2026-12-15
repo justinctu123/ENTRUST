@@ -12,17 +12,12 @@
     <script type="module" src="/ripple.js"></script>
   </head>
   <body class="exhibition-body">
-    <div class="water" aria-hidden="true">
-      <span class="water__glow"></span>
-      <span class="water__ripple water__ripple--one"></span>
-      <span class="water__ripple water__ripple--two"></span>
-    </div>
-
     <main class="exhibition-shell">
       <header class="exhibition-masthead page-header">
         <a class="wordmark" href="/index.html" aria-label="回到 PONDUS 首頁">PONDUS</a>
         <p>每一份心意，都在水面停留。</p>
         <nav class="exhibition-header-links" aria-label="頁面導覽">
+          <button class="exhibition-page-link exhibition-shuffle" id="shuffle-stones" type="button">重新隨機展示</button>
           <a class="exhibition-page-link" href="/gallery.html">石頭收藏館 <span aria-hidden="true">↗</span></a>
         </nav>
       </header>
@@ -34,10 +29,7 @@
         正在聆聽水面的回聲……
       </p>
 
-      <footer class="exhibition-footer page-footer">
-        <span>PONDUS</span>
-        <span>在我們的池塘，讓重量有處停留。</span>
-      </footer>
+      <p class="exhibition-hint">輕觸推動石頭・長按查看心意</p>
     </main>
 
     <dialog class="exhibition-dialog" id="stone-dialog" aria-labelledby="stone-dialog-title">

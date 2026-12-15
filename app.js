@@ -5,7 +5,7 @@ import { isStoneShape } from "./supabase/functions/_shared/stone-shapes.ts";
 const STORAGE_KEY = "entrust.deposit.v1";
 const SHAPES = ["smooth", "angular", "flat"];
 const MATERIALS = ["river", "sand", "slate"];
-const COLORS = ["#27383a", "#f5f0e5", "#779b9a", "#a57762"];
+const COLORS = ["#27383a", "#f5f0e5", "#779b9a", "#a57762", "#a7b59d", "#d2b5a6", "#b9a8b7", "#c9b884"];
 const SCENE_IDS = ["home", "next", "select", "draw", "author", "confirm", "well", "complete"];
 
 const scenes = new Map(
@@ -14,6 +14,7 @@ const scenes = new Map(
 const storageNotice = document.getElementById("storage-notice");
 const aboutLink = document.getElementById("about-link");
 const brushSizeInput = document.getElementById("brush-size");
+const drawingZoomLevel = document.getElementById("drawing-zoom-level");
 const artworkForm = document.getElementById("artwork-form");
 const artworkTitleInput = document.getElementById("artwork-title");
 const artworkPublicTextInput = document.getElementById("artwork-public-text");
@@ -40,6 +41,7 @@ let modelLibraryPromise = null;
 let coverModelPromise = null;
 let previewImage = null;
 let startFlowPending = false;
+let drawingTool = "brush";
 
 function freshState() {
   return {
@@ -73,6 +75,7 @@ function validateDrawingStrokes(strokes) {
     if (
       !stroke ||
       !COLORS.includes(stroke.color) ||
+      (stroke.eraser !== undefined && typeof stroke.eraser !== "boolean") ||
       !Number.isFinite(stroke.width) ||
       stroke.width < 1 ||
       stroke.width > 40 ||
@@ -252,13 +255,19 @@ function updateStoneAppearance() {
   });
 
   document.querySelectorAll("[data-color]").forEach((button) => {
-    const selected = button.dataset.color === state.brushColor;
+    const selected = drawingTool === "brush" && button.dataset.color === state.brushColor;
     button.setAttribute("aria-pressed", String(selected));
     button.classList.toggle("is-selected", selected);
   });
 
+  document.querySelectorAll("[data-drawing-tool]").forEach((button) => {
+    const selected = button.dataset.drawingTool === drawingTool;
+    button.setAttribute("aria-pressed", String(selected));
+    button.classList.toggle("is-selected", selected);
+  });
   brushSizeInput.value = String(state.brushSize);
   modelEditor?.setBrush(state.brushColor, state.brushSize);
+  modelEditor?.setDrawingTool(drawingTool);
   coverEditor?.setTone(state.material);
 }
 
@@ -448,9 +457,12 @@ async function loadModelLibrary() {
       redrawAllCanvases();
     },
     () => {
-      drawingViewStatus.textContent = "這顆石頭的筆觸已達暫存上限，請先復原或清除部分圖案。";
+      showStorageNotice("這顆石頭的筆觸已達暫存上限，請先復原或清除部分圖案。");
     },
   );
+  modelEditor.onZoomChange = (zoom) => {
+    drawingZoomLevel.textContent = `${Math.round(zoom * 100)}%`;
+  };
   try {
     await loadSelectedModel();
   } catch (loadError) {
@@ -670,6 +682,7 @@ function renderScene(id, { replace = false, focus = true } = {}) {
     if (id === "draw") {
       modelEditor.setFrontView();
     } else {
+      modelEditor.setZoom(1);
       const selectionPose = getSelectionPose(state.modelId);
       if (selectionPose) modelEditor.setPose(selectionPose);
       else modelEditor.setFrontView();
@@ -793,8 +806,16 @@ document.addEventListener("click", (event) => {
   const colorButton = event.target.closest("[data-color]");
   if (colorButton) {
     state.brushColor = colorButton.dataset.color;
+    drawingTool = "brush";
     updateStoneAppearance();
     persistState();
+    return;
+  }
+
+  const toolButton = event.target.closest("[data-drawing-tool]");
+  if (toolButton) {
+    drawingTool = toolButton.dataset.drawingTool;
+    updateStoneAppearance();
     return;
   }
 
@@ -851,7 +872,17 @@ document.addEventListener("click", (event) => {
     case "undo-stroke":
       modelEditor?.undo();
       break;
+    case "zoom-in":
+      if (modelEditor) modelEditor.setZoom(modelEditor.zoom + 0.25);
+      break;
+    case "zoom-out":
+      if (modelEditor) modelEditor.setZoom(modelEditor.zoom - 0.25);
+      break;
+    case "zoom-reset":
+      modelEditor?.setZoom(1);
+      break;
     case "clear-drawing":
+      if (!modelEditor?.getStrokes().length || !window.confirm("確定清除所有圖案嗎？此操作無法復原。")) break;
       modelEditor?.clear();
       state.previewDataUrl = "";
       previewImage = null;

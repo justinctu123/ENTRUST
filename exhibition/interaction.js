@@ -13,6 +13,8 @@ export function bindStoneInteractions({ field, dialog, items, loadPreview, motio
   const commentLink = document.getElementById("stone-comment-link");
   const status = document.getElementById("exhibition-status");
   const byId = new Map(items.map((item) => [item.stone.id, item.stone]));
+  let gesture = null;
+  let previewRequest = 0;
 
   async function showStone(stone) {
     const labels = getStoneLabels(stone);
@@ -26,39 +28,76 @@ export function bindStoneInteractions({ field, dialog, items, loadPreview, motio
     dialog.showModal();
 
     image.hidden = false;
+    const request = ++previewRequest;
     try {
-      image.src = await loadPreview(stone.id);
+      const url = await loadPreview(stone.id);
+      if (request === previewRequest && dialog.open) image.src = url;
     } catch (error) {
       console.error("Could not load the selected exhibition stone.", error);
+      if (request !== previewRequest || !dialog.open) return;
       image.hidden = true;
       status.textContent = "這顆石頭的圖片暫時無法載入。";
     }
   }
 
-  field.addEventListener("click", (event) => {
+  function clearGesture() {
+    if (!gesture) return;
+    clearTimeout(gesture.timer);
+    gesture = null;
+  }
+
+  field.addEventListener("pointerdown", (event) => {
     const button = event.target.closest(".exhibition-stone");
-    if (!button || !field.contains(button)) return;
-    const stone = byId.get(button.dataset.stoneId);
-    if (stone) {
-      effects?.pulseStone(stone.id, 0.78);
-      showStone(stone);
+    if (!button || !field.contains(button) || !event.isPrimary ||
+        (event.pointerType === "mouse" && event.button !== 0)) return;
+    clearGesture();
+    const start = { id: event.pointerId, button, x: event.clientX, y: event.clientY, held: false, moved: false };
+    gesture = start;
+    button.setPointerCapture(event.pointerId);
+    start.timer = setTimeout(() => {
+      if (gesture !== start || start.moved) return;
+      const stone = byId.get(button.dataset.stoneId);
+      if (!stone) return;
+      start.held = true;
+      void showStone(stone);
+    }, 600);
+  });
+
+  field.addEventListener("pointermove", (event) => {
+    if (!gesture || event.pointerId !== gesture.id) return;
+    if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) > 8) {
+      gesture.moved = true;
+      clearTimeout(gesture.timer);
     }
   });
 
-  field.addEventListener("pointerover", (event) => {
-    const button = event.target.closest(".exhibition-stone");
-    if (!button ||
-        !field.contains(button) ||
-        (event.relatedTarget instanceof Node && button.contains(event.relatedTarget))) {
-      return;
+  field.addEventListener("pointerup", (event) => {
+    if (!gesture || event.pointerId !== gesture.id) return;
+    const { button, held, moved } = gesture;
+    clearGesture();
+    if (!held && !moved && byId.has(button.dataset.stoneId)) {
+      motion.pushStone(button.dataset.stoneId);
+      effects?.pulseStone(button.dataset.stoneId, 0.78);
     }
-    effects?.pulseStone(button.dataset.stoneId, 0.42);
+  });
+
+  field.addEventListener("pointercancel", clearGesture);
+  field.addEventListener("contextmenu", (event) => {
+    const button = event.target.closest(".exhibition-stone");
+    if (button && field.contains(button)) event.preventDefault();
+  });
+  field.addEventListener("click", (event) => {
+    if (event.detail !== 0) return;
+    const button = event.target.closest(".exhibition-stone");
+    const stone = button && byId.get(button.dataset.stoneId);
+    if (stone && !dialog.open) void showStone(stone);
   });
 
   document.getElementById("stone-dialog-close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
   });
+  dialog.addEventListener("close", () => { previewRequest += 1; });
 
   function applyExternalForce(input) {
     const { x, y, radius, dx, dy, strength } = input || {};
@@ -92,6 +131,7 @@ export function bindStoneInteractions({ field, dialog, items, loadPreview, motio
   }
 
   function removeStone(stoneId) {
+    if (gesture?.button.dataset.stoneId === stoneId) clearGesture();
     byId.delete(stoneId);
   }
 

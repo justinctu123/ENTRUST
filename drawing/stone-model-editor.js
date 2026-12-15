@@ -20,6 +20,11 @@ export class StoneModelEditor {
     this.activeStroke = null;
     this.brushColor = "#27383a";
     this.brushSize = 8;
+    this.drawingTool = "brush";
+    this.zoom = 1;
+    this.onZoomChange = () => {};
+    this.blankPointers = new Map();
+    this.pinchGesture = null;
     this.tone = "river";
     this.locked = false;
     this.pointerGesture = null;
@@ -66,6 +71,11 @@ export class StoneModelEditor {
     this.textureCanvas.height = 1024;
     this.textureContext = this.textureCanvas.getContext("2d");
     if (!this.textureContext) throw new Error("無法建立石頭貼圖畫布。");
+    this.drawingCanvas = document.createElement("canvas");
+    this.drawingCanvas.width = this.textureCanvas.width;
+    this.drawingCanvas.height = this.textureCanvas.height;
+    this.drawingContext = this.drawingCanvas.getContext("2d");
+    if (!this.drawingContext) throw new Error("無法建立繪圖圖層。");
 
     this.texture = new THREE.CanvasTexture(this.textureCanvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
@@ -158,6 +168,17 @@ export class StoneModelEditor {
     this.brushSize = size;
   }
 
+  setDrawingTool(tool) {
+    this.drawingTool = tool;
+  }
+
+  setZoom(zoom) {
+    this.zoom = THREE.MathUtils.clamp(zoom, 1, 3);
+    this.camera.zoom = this.zoom;
+    this.camera.updateProjectionMatrix();
+    this.onZoomChange(this.zoom);
+  }
+
   setLocked(locked) {
     this.cancelPointerGesture();
     this.locked = locked;
@@ -217,6 +238,7 @@ export class StoneModelEditor {
   }
 
   setFrontView() {
+    this.setZoom(1);
     this.camera.position.set(5, 0, 0);
     this.controls.target.set(0, 0, 0);
     this.controls.update();
@@ -235,15 +257,18 @@ export class StoneModelEditor {
     const oldSize = this.renderer.getSize(new THREE.Vector2());
     const oldPixelRatio = this.renderer.getPixelRatio();
     const oldAspect = this.camera.aspect;
+    const oldZoom = this.camera.zoom;
     try {
       this.renderer.setPixelRatio(1);
       this.renderer.setSize(1024, 768, false);
       this.camera.aspect = 1024 / 768;
+      this.camera.zoom = 1;
       this.camera.updateProjectionMatrix();
       this.renderer.render(this.scene, this.camera);
       return this.renderer.domElement.toDataURL("image/png");
     } finally {
       this.camera.aspect = oldAspect;
+      this.camera.zoom = oldZoom;
       this.camera.updateProjectionMatrix();
       this.renderer.setPixelRatio(oldPixelRatio);
       this.renderer.setSize(oldSize.x, oldSize.y, false);
@@ -304,6 +329,19 @@ export class StoneModelEditor {
   startStroke(event) {
     if (!this.locked || !this.currentModel || (event.pointerType === "mouse" && event.button !== 0)) return;
     event.preventDefault();
+    if (this.pointerGesture || this.pinchGesture) return;
+    if (!this.hit(event)) {
+      if (event.pointerType !== "touch") return;
+      this.blankPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      this.renderer.domElement.setPointerCapture(event.pointerId);
+      if (this.blankPointers.size === 2) {
+        const [first, second] = this.blankPointers.values();
+        const distance = Math.hypot(first.x - second.x, first.y - second.y);
+        if (distance > 0) this.pinchGesture = { distance, zoom: this.zoom };
+      }
+      return;
+    }
+    this.clearBlankPointers();
     this.renderer.domElement.setPointerCapture(event.pointerId);
     const point = { x: event.clientX, y: event.clientY };
     const gesture = {
@@ -315,6 +353,15 @@ export class StoneModelEditor {
   }
 
   updateStroke(event) {
+    if (this.blankPointers.has(event.pointerId)) {
+      this.blankPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (this.pinchGesture && this.blankPointers.size === 2) {
+        const [first, second] = this.blankPointers.values();
+        const distance = Math.hypot(first.x - second.x, first.y - second.y);
+        this.setZoom(this.pinchGesture.zoom * distance / this.pinchGesture.distance);
+      }
+      return;
+    }
     const gesture = this.pointerGesture;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
 
@@ -339,6 +386,7 @@ export class StoneModelEditor {
     const uv = { u: intersection.uv.x, v: intersection.uv.y };
     this.activeStroke = {
       color: this.brushColor,
+      ...(this.drawingTool === "eraser" ? { eraser: true } : {}),
       width: this.brushSize,
       textureScale: this.getTextureStrokeScale(),
       paths: [[uv]],
@@ -369,6 +417,10 @@ export class StoneModelEditor {
   }
 
   finishStroke(event, cancelled = false) {
+    if (this.blankPointers.has(event.pointerId)) {
+      this.clearBlankPointers();
+      return;
+    }
     const gesture = this.pointerGesture;
     if (!gesture || (event?.pointerId !== undefined && event.pointerId !== gesture.pointerId)) return;
 
@@ -406,6 +458,7 @@ export class StoneModelEditor {
   }
 
   cancelPointerGesture() {
+    this.clearBlankPointers();
     const gesture = this.pointerGesture;
     if (!gesture) return;
     this.pointerGesture = null;
@@ -415,6 +468,17 @@ export class StoneModelEditor {
     }
     if (this.renderer.domElement.hasPointerCapture(gesture.pointerId)) {
       this.renderer.domElement.releasePointerCapture(gesture.pointerId);
+    }
+  }
+
+  clearBlankPointers() {
+    const pointerIds = [...this.blankPointers.keys()];
+    this.blankPointers.clear();
+    this.pinchGesture = null;
+    for (const pointerId of pointerIds) {
+      if (this.renderer.domElement.hasPointerCapture(pointerId)) {
+        this.renderer.domElement.releasePointerCapture(pointerId);
+      }
     }
   }
 
@@ -439,13 +503,12 @@ export class StoneModelEditor {
 
   drawTexture(tone = this.tone) {
     this.tone = tone;
-    const context = this.textureContext;
-    context.clearRect(0, 0, this.textureCanvas.width, this.textureCanvas.height);
-    context.fillStyle = TONES[tone] || TONES.river;
-    context.fillRect(0, 0, this.textureCanvas.width, this.textureCanvas.height);
+    const context = this.drawingContext;
+    context.clearRect(0, 0, this.drawingCanvas.width, this.drawingCanvas.height);
     context.lineCap = "round";
     context.lineJoin = "round";
     for (const stroke of [...this.strokes, ...(this.activeStroke ? [this.activeStroke] : [])]) {
+      context.globalCompositeOperation = stroke.eraser ? "destination-out" : "source-over";
       for (const path of stroke.paths || []) {
         if (!path.length) continue;
         context.beginPath();
@@ -468,6 +531,11 @@ export class StoneModelEditor {
         }
       }
     }
+    context.globalCompositeOperation = "source-over";
+    this.textureContext.clearRect(0, 0, this.textureCanvas.width, this.textureCanvas.height);
+    this.textureContext.fillStyle = TONES[tone] || TONES.river;
+    this.textureContext.fillRect(0, 0, this.textureCanvas.width, this.textureCanvas.height);
+    this.textureContext.drawImage(this.drawingCanvas, 0, 0);
     this.texture.needsUpdate = true;
   }
 

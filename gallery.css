@@ -1,12 +1,6 @@
 .gallery-body {
   min-height: 100vh;
   overflow-x: hidden;
-  background:
-    radial-gradient(ellipse at 50% 5%, rgb(255 255 255 / 45%), transparent 48%),
-    linear-gradient(155deg, #d6e2de 0%, #c7d9d8 50%, #b8d0d1 100%);
-}
-
-.gallery-body:not(.admin-body) {
   background: var(--pondus-background);
 }
 
