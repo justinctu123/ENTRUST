@@ -2072,3 +2072,14 @@ body:not(.admin-body) #next-title {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+@media (max-width: 462px) {
+  body:has(#nl-badge-frame) .drawing-tools-toggle {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body:has(#nl-badge-frame) #draw .drawing-tools {
+    bottom: calc(124px + env(safe-area-inset-bottom, 0px));
+    max-height: min(50svh, 380px);
+  }
+}
