@@ -23,8 +23,10 @@ export class StoneModelEditor {
     this.drawingTool = "brush";
     this.zoom = 1;
     this.onZoomChange = () => {};
-    this.blankPointers = new Map();
+    this.touchPointers = new Map();
     this.pinchGesture = null;
+    this.panX = 0;
+    this.panY = 0;
     this.tone = "river";
     this.locked = false;
     this.pointerGesture = null;
@@ -173,14 +175,37 @@ export class StoneModelEditor {
   }
 
   setZoom(zoom) {
-    this.zoom = THREE.MathUtils.clamp(zoom, 1, 3);
+    this.zoom = THREE.MathUtils.clamp(zoom, 0.75, 3);
     this.camera.zoom = this.zoom;
     this.camera.updateProjectionMatrix();
     this.onZoomChange(this.zoom);
   }
 
+  setPan(x, y) {
+    this.panX = THREE.MathUtils.clamp(x, -0.45, 0.45);
+    this.panY = THREE.MathUtils.clamp(y, -0.45, 0.45);
+    this.applyPan();
+  }
+
+  applyPan() {
+    const width = this.viewport.clientWidth;
+    const height = this.viewport.clientHeight;
+    if (!width || !height) return;
+    if (this.panX || this.panY) {
+      this.camera.setViewOffset(width, height, -this.panX * width, -this.panY * height, width, height);
+    } else if (this.camera.view?.enabled) {
+      this.camera.clearViewOffset();
+    }
+  }
+
+  resetView() {
+    this.setPan(0, 0);
+    this.setZoom(1);
+  }
+
   setLocked(locked) {
     this.cancelPointerGesture();
+    if (!locked) this.setPan(0, 0);
     this.locked = locked;
     this.controls.enabled = !locked;
     this.renderer.domElement.style.cursor = locked ? "crosshair" : "grab";
@@ -238,7 +263,7 @@ export class StoneModelEditor {
   }
 
   setFrontView() {
-    this.setZoom(1);
+    this.resetView();
     this.camera.position.set(5, 0, 0);
     this.controls.target.set(0, 0, 0);
     this.controls.update();
@@ -263,6 +288,7 @@ export class StoneModelEditor {
       this.renderer.setSize(1024, 768, false);
       this.camera.aspect = 1024 / 768;
       this.camera.zoom = 1;
+      if (this.camera.view?.enabled) this.camera.clearViewOffset();
       this.camera.updateProjectionMatrix();
       this.renderer.render(this.scene, this.camera);
       return this.renderer.domElement.toDataURL("image/png");
@@ -282,6 +308,7 @@ export class StoneModelEditor {
     if (!width || !height) return;
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
+    this.applyPan();
     this.camera.updateProjectionMatrix();
   }
 
@@ -329,20 +356,31 @@ export class StoneModelEditor {
   startStroke(event) {
     if (!this.locked || !this.currentModel || (event.pointerType === "mouse" && event.button !== 0)) return;
     event.preventDefault();
-    if (this.pointerGesture || this.pinchGesture) return;
-    if (!this.hit(event)) {
-      if (event.pointerType !== "touch") return;
-      this.blankPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (event.pointerType === "touch") {
+      this.touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       this.renderer.domElement.setPointerCapture(event.pointerId);
-      if (this.blankPointers.size === 2) {
-        const [first, second] = this.blankPointers.values();
-        const distance = Math.hypot(first.x - second.x, first.y - second.y);
-        if (distance > 0) this.pinchGesture = { distance, zoom: this.zoom };
+      if (this.touchPointers.size === 2 && !this.pinchGesture) {
+        this.pointerGesture = null;
+        if (this.activeStroke) {
+          this.activeStroke = null;
+          this.pointCount = this.countPoints(this.strokes);
+          this.drawTexture();
+        }
+        const [first, second] = this.touchPointers.values();
+        this.pinchGesture = {
+          ids: [...this.touchPointers.keys()],
+          distance: Math.max(1, Math.hypot(first.x - second.x, first.y - second.y)),
+          centerX: (first.x + second.x) / 2,
+          centerY: (first.y + second.y) / 2,
+          zoom: this.zoom,
+          panX: this.panX,
+          panY: this.panY,
+        };
       }
-      return;
+      if (this.touchPointers.size > 1 || this.pinchGesture) return;
     }
-    this.clearBlankPointers();
-    this.renderer.domElement.setPointerCapture(event.pointerId);
+    if (this.pointerGesture || !this.hit(event)) return;
+    if (event.pointerType !== "touch") this.renderer.domElement.setPointerCapture(event.pointerId);
     const point = { x: event.clientX, y: event.clientY };
     const gesture = {
       pointerId: event.pointerId,
@@ -353,14 +391,23 @@ export class StoneModelEditor {
   }
 
   updateStroke(event) {
-    if (this.blankPointers.has(event.pointerId)) {
-      this.blankPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      if (this.pinchGesture && this.blankPointers.size === 2) {
-        const [first, second] = this.blankPointers.values();
+    if (this.touchPointers.has(event.pointerId)) {
+      this.touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (this.pinchGesture) {
+        const [first, second] = this.pinchGesture.ids.map((id) => this.touchPointers.get(id));
+        if (!first || !second) return;
         const distance = Math.hypot(first.x - second.x, first.y - second.y);
         this.setZoom(this.pinchGesture.zoom * distance / this.pinchGesture.distance);
+        const width = this.viewport.clientWidth;
+        const height = this.viewport.clientHeight;
+        if (width && height) {
+          this.setPan(
+            this.pinchGesture.panX + ((first.x + second.x) / 2 - this.pinchGesture.centerX) / width,
+            this.pinchGesture.panY + ((first.y + second.y) / 2 - this.pinchGesture.centerY) / height,
+          );
+        }
+        return;
       }
-      return;
     }
     const gesture = this.pointerGesture;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
@@ -417,9 +464,15 @@ export class StoneModelEditor {
   }
 
   finishStroke(event, cancelled = false) {
-    if (this.blankPointers.has(event.pointerId)) {
-      this.clearBlankPointers();
-      return;
+    if (this.touchPointers.has(event.pointerId)) {
+      this.touchPointers.delete(event.pointerId);
+      if (this.renderer.domElement.hasPointerCapture(event.pointerId)) {
+        this.renderer.domElement.releasePointerCapture(event.pointerId);
+      }
+      if (this.pinchGesture) {
+        if (!this.touchPointers.size) this.pinchGesture = null;
+        return;
+      }
     }
     const gesture = this.pointerGesture;
     if (!gesture || (event?.pointerId !== undefined && event.pointerId !== gesture.pointerId)) return;
@@ -458,27 +511,24 @@ export class StoneModelEditor {
   }
 
   cancelPointerGesture() {
-    this.clearBlankPointers();
-    const gesture = this.pointerGesture;
-    if (!gesture) return;
-    this.pointerGesture = null;
-    if (this.activeStroke) {
-      this.activeStroke = null;
-      this.drawTexture();
-    }
-    if (this.renderer.domElement.hasPointerCapture(gesture.pointerId)) {
-      this.renderer.domElement.releasePointerCapture(gesture.pointerId);
-    }
-  }
-
-  clearBlankPointers() {
-    const pointerIds = [...this.blankPointers.keys()];
-    this.blankPointers.clear();
+    const pointerIds = [...this.touchPointers.keys()];
+    this.touchPointers.clear();
     this.pinchGesture = null;
     for (const pointerId of pointerIds) {
       if (this.renderer.domElement.hasPointerCapture(pointerId)) {
         this.renderer.domElement.releasePointerCapture(pointerId);
       }
+    }
+    const gesture = this.pointerGesture;
+    if (!gesture) return;
+    this.pointerGesture = null;
+    if (this.activeStroke) {
+      this.activeStroke = null;
+      this.pointCount = this.countPoints(this.strokes);
+      this.drawTexture();
+    }
+    if (this.renderer.domElement.hasPointerCapture(gesture.pointerId)) {
+      this.renderer.domElement.releasePointerCapture(gesture.pointerId);
     }
   }
 

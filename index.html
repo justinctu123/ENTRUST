@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#fff7ef">
-    <meta name="description" content="PONDUS — 在我們的池塘裡，將難以言說的心事與重量暫寄於石頭，讓水面共同承接。">
-    <title>PONDUS</title>
+    <meta name="description" content="pondus — 在我們的池塘裡，將難以言說的心事與重量暫寄於石頭，讓水面共同承接。">
+    <title>pondus</title>
     <link rel="stylesheet" href="styles.css">
     <script type="module" src="/app.js"></script>
     <script type="module" src="/ripple.js"></script>
@@ -19,7 +19,7 @@
       </div>
 
       <header class="masthead page-header">
-        <a class="wordmark" href="#home" aria-label="PONDUS 首頁">PONDUS</a>
+        <a class="wordmark" href="#home" aria-label="pondus 首頁">pondus</a>
         <a class="about-nav" id="about-link" href="/about.html#home">關於作品</a>
         <a class="gallery-nav" href="/gallery.html">石頭收藏館 <span aria-hidden="true">↗</span></a>
       </header>
@@ -28,14 +28,14 @@
         <div class="scene__content">
           <p class="eyebrow"><span></span> 一個關於重量與願望的地方</p>
           <p class="home-kicker" aria-hidden="true">A POND FOR US / A PLACE FOR EVERY WISH</p>
-          <h1 class="home-title" id="home-title" tabindex="-1">PONDUS</h1>
+          <h1 class="home-title" id="home-title" tabindex="-1">pondus</h1>
           <p class="intro">
             取自於拉丁文的「重量」，<br>
-            也結合 POND 與 US<br>
+            也結合 pond 與 us<br>
             象徵一座屬於我們的池塘。
           </p>
-          <button class="begin-button" type="button" data-action="begin">
-            <span>開始寄託</span>
+          <button class="begin-button flow-arrow" type="button" data-action="begin" aria-label="開始寄託">
+            <span aria-hidden="true">→</span>
           </button>
         </div>
 
@@ -62,12 +62,10 @@
             我們相信，不是所有情緒都需要被解決，也不是每個願望都必須立刻被實現。
             有時候，我們只是需要一個地方，讓那些沉重的事物得以停留。
           </p>
-          <button class="begin-button" type="button" data-action="start-deposit">
-            <span>開始選石</span>
-          </button>
-          <button class="begin-button begin-button--back" type="button" data-action="back">
-            <span>回到水面</span>
-          </button>
+          <nav class="flow-actions next-actions" aria-label="介紹頁導覽">
+            <button class="text-button flow-arrow" type="button" data-action="back" aria-label="回到水面"><span aria-hidden="true">←</span></button>
+            <button class="begin-button flow-arrow" type="button" data-action="start-deposit" aria-label="開始選石"><span aria-hidden="true">→</span></button>
+          </nav>
         </div>
         <figure class="stone-wrap next-stone-wrap" aria-label="隨機展示的許願石">
           <span class="stone-shadow" aria-hidden="true"></span>
@@ -119,9 +117,9 @@
           </div>
 
           <nav class="flow-actions" aria-label="選石流程">
-            <button class="text-button" type="button" data-action="back-to-intro">返回介紹</button>
-            <button class="begin-button" type="button" data-action="go-to-drawing">
-              <span>在石頭上留下圖案</span>
+            <button class="text-button flow-arrow" type="button" data-action="back-to-intro" aria-label="返回介紹"><span aria-hidden="true">←</span></button>
+            <button class="begin-button flow-arrow" type="button" data-action="go-to-drawing" aria-label="在石頭上留下圖案">
+              <span aria-hidden="true">→</span>
             </button>
           </nav>
         </div>
@@ -132,7 +130,7 @@
           <header class="flow-heading">
             <p class="eyebrow"><span></span> 02 / 描繪</p>
             <h2 id="draw-title" tabindex="-1">GIVE YOUR FEELING A SHAPE</h2>
-            <p>觸碰石頭即可繪畫；在空白處雙指縮放，或使用下方按鈕調整大小。</p>
+            <p>觸碰石頭繪畫；雙指縮放，或使用下方按鈕調整大小。</p>
           </header>
 
           <div class="drawing-stage drawing-stage--3d" id="drawing-stage">
@@ -144,7 +142,8 @@
             <button type="button" data-action="zoom-in" aria-label="放大石頭">＋</button>
             <button type="button" data-action="zoom-reset">重設</button>
           </div>
-          <div class="drawing-tools">
+          <button class="drawing-tools-toggle" id="drawing-tools-toggle" type="button" aria-label="展開繪畫工具" aria-expanded="false" aria-controls="drawing-tools"><span aria-hidden="true">&gt;</span></button>
+          <div class="drawing-tools" id="drawing-tools">
             <fieldset class="tool-group">
               <legend>工具</legend>
               <div class="drawing-tool-options">
@@ -176,9 +175,9 @@
           </div>
 
           <nav class="flow-actions" aria-label="繪製流程">
-            <button class="text-button" type="button" data-action="back-to-selection">返回選石</button>
-            <button class="begin-button" type="button" data-action="go-to-author">
-              <span>下一步：作品資訊</span>
+            <button class="text-button flow-arrow" type="button" data-action="back-to-selection" aria-label="返回選石"><span aria-hidden="true">←</span></button>
+            <button class="begin-button flow-arrow" type="button" data-action="go-to-author" aria-label="下一步：作品資訊">
+              <span aria-hidden="true">→</span>
             </button>
           </nav>
         </div>
@@ -204,9 +203,9 @@
               名稱留白時，寄託成功後會自動編號。名稱、文字與石頭圖案會公開顯示於收藏館，請勿填寫或繪製不希望公開的個人資訊。
             </p>
             <nav class="flow-actions" aria-label="作品資訊流程">
-              <button class="text-button" type="button" data-action="back-to-drawing">返回繪圖</button>
-              <button class="begin-button" type="submit">
-                <span>確認作品資訊</span>
+              <button class="text-button flow-arrow" type="button" data-action="back-to-drawing" aria-label="返回繪圖"><span aria-hidden="true">←</span></button>
+              <button class="begin-button flow-arrow" type="submit" aria-label="確認作品資訊">
+                <span aria-hidden="true">→</span>
               </button>
             </nav>
           </form>
@@ -230,9 +229,9 @@
             <p id="confirm-stone-description"></p>
           </div>
           <nav class="flow-actions flow-actions--center" aria-label="確認流程">
-            <button class="text-button" type="button" data-action="back-to-author">返回作品資訊</button>
-            <button class="begin-button" type="button" data-action="confirm-stone">
-              <span>準備投入湖中</span>
+            <button class="text-button flow-arrow" type="button" data-action="back-to-author" aria-label="返回作品資訊"><span aria-hidden="true">←</span></button>
+            <button class="begin-button flow-arrow" type="button" data-action="confirm-stone" aria-label="準備投入湖中">
+              <span aria-hidden="true">→</span>
             </button>
           </nav>
         </div>
@@ -241,7 +240,7 @@
       <section class="scene flow-scene" id="well" aria-labelledby="well-title" aria-hidden="true">
         <div class="well-page">
           <p class="eyebrow"><span></span> 05 / 放下</p>
-          <h2 id="well-title" tabindex="-1">把它交給水。</h2>
+          <h2 id="well-title" tabindex="-1">LET THE WATER HOLD IT</h2>
           <p class="well-copy">準備好了，就讓石頭落入湖中。</p>
           <p class="well-copy">寄託完成後，石頭會公開顯示於收藏館。</p>
           <div class="well" aria-hidden="true">
@@ -260,12 +259,12 @@
       <section class="scene flow-scene" id="complete" aria-labelledby="complete-title" aria-hidden="true">
         <div class="flow-page flow-page--centered completion-page">
           <p class="eyebrow"><span></span> 06 / 寄託完成</p>
-          <h2 id="complete-title" tabindex="-1">謝謝你，將心意交給水。</h2>
+          <h2 id="complete-title" tabindex="-1">THE WATER HOLD IT ALL</h2>
           <p class="completion-copy">將重量交給湖水，將心意留在此處。<br>願每一份真誠，都能遇見溫柔的回聲。</p>
           <div class="completion-stone drawing-stone" data-shape="smooth" data-material="river" aria-hidden="true">
             <canvas id="complete-canvas"></canvas>
           </div>
-          <p class="local-note">完成寄託後，石頭會公開於 PONDUS 收藏館；未完成的繪圖只暫存在此分頁。</p>
+          <p class="local-note">完成寄託後，石頭會公開於 pondus 收藏館；未完成的繪圖只暫存在此分頁。</p>
           <nav class="flow-actions flow-actions--center" aria-label="完成寄託">
             <button class="text-button" type="button" data-action="restart">重新開始</button>
             <a class="text-button" href="/gallery.html">前往石頭收藏館</a>
@@ -279,7 +278,7 @@
       <p class="storage-notice" id="storage-notice" role="status" aria-live="polite" hidden></p>
 
       <footer class="footer page-footer">
-        <span>PONDUS</span>
+        <span>pondus</span>
         <span>在我們的池塘，讓重量有處停留。</span>
         <span>© 2026</span>
       </footer>

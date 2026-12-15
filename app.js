@@ -15,6 +15,7 @@ const storageNotice = document.getElementById("storage-notice");
 const aboutLink = document.getElementById("about-link");
 const brushSizeInput = document.getElementById("brush-size");
 const drawingZoomLevel = document.getElementById("drawing-zoom-level");
+const drawingToolsToggle = document.getElementById("drawing-tools-toggle");
 const artworkForm = document.getElementById("artwork-form");
 const artworkTitleInput = document.getElementById("artwork-title");
 const artworkPublicTextInput = document.getElementById("artwork-public-text");
@@ -666,6 +667,7 @@ function renderScene(id, { replace = false, focus = true } = {}) {
     id = state.started ? "select" : "home";
     replace = true;
   }
+  if (id !== "draw") setDrawingToolsExpanded(false);
   if (id !== "home") resetHomeStoneDrag(true);
   if (id !== "next") resetNextStoneDrag(true);
 
@@ -708,14 +710,14 @@ function renderScene(id, { replace = false, focus = true } = {}) {
   if (title && focus) title.focus({ preventScroll: true });
 
   const pageTitles = {
-    home: "PONDUS",
-    next: "慢一點也沒關係｜PONDUS",
-    select: "選擇石頭｜PONDUS",
-    draw: "描繪石頭｜PONDUS",
-    author: "作品資訊｜PONDUS",
-    confirm: "確認寄託｜PONDUS",
-    well: "投入湖中｜PONDUS",
-    complete: "寄託完成｜PONDUS",
+    home: "pondus",
+    next: "慢一點也沒關係｜pondus",
+    select: "選擇石頭｜pondus",
+    draw: "描繪石頭｜pondus",
+    author: "作品資訊｜pondus",
+    confirm: "確認寄託｜pondus",
+    well: "投入湖中｜pondus",
+    complete: "寄託完成｜pondus",
   };
   document.title = pageTitles[id];
 
@@ -787,6 +789,15 @@ async function startDepositFlow() {
     startFlowPending = false;
   }
 }
+
+function setDrawingToolsExpanded(expanded) {
+  drawingToolsToggle.setAttribute("aria-expanded", String(expanded));
+  drawingToolsToggle.setAttribute("aria-label", expanded ? "收合繪畫工具" : "展開繪畫工具");
+}
+
+drawingToolsToggle.addEventListener("click", () => {
+  setDrawingToolsExpanded(drawingToolsToggle.getAttribute("aria-expanded") !== "true");
+});
 
 document.addEventListener("click", (event) => {
   const materialButton = event.target.closest("[data-material-choice]");
@@ -879,7 +890,7 @@ document.addEventListener("click", (event) => {
       if (modelEditor) modelEditor.setZoom(modelEditor.zoom - 0.25);
       break;
     case "zoom-reset":
-      modelEditor?.setZoom(1);
+      modelEditor?.resetView();
       break;
     case "clear-drawing":
       if (!modelEditor?.getStrokes().length || !window.confirm("確定清除所有圖案嗎？此操作無法復原。")) break;
@@ -925,7 +936,7 @@ document.addEventListener("click", (event) => {
           state.title = stone.title;
           persistState();
           document.querySelector(".local-note").textContent =
-            "石頭已保存至 PONDUS 雲端，並公開於收藏館。";
+            "石頭已保存至 pondus 雲端，並公開於收藏館。";
           navigate("complete");
         } catch (error) {
           console.error("Could not complete the cloud deposit.", error);

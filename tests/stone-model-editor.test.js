@@ -36,17 +36,86 @@ test("eraser removes drawing marks on a separate layer without erasing the stone
   assert.equal(drawing.globalCompositeOperation, "source-over");
 });
 
-test("only two touches starting on blank space start a pinch", () => {
+test("two touches on the stone zoom and pan without leaving an accidental stroke", () => {
   const editor = Object.create(StoneModelEditor.prototype);
   const captured = new Set();
+  const strokes = [{ paths: [[{ u: 0.1, v: 0.1 }]] }];
+  let saved = 0;
   Object.assign(editor, {
     locked: true,
     currentModel: {},
     pointerGesture: null,
     pinchGesture: null,
-    blankPointers: new Map(),
+    touchPointers: new Map(),
+    panX: 0,
+    panY: 0,
     zoom: 1,
-    camera: { updateProjectionMatrix() {} },
+    viewport: { clientWidth: 400, clientHeight: 400 },
+    camera: {
+      updateProjectionMatrix() {},
+      setViewOffset(width, height, x, y) { this.view = { enabled: true, x, y }; },
+      clearViewOffset() { this.view = null; },
+    },
+    onZoomChange() {},
+    onStrokesChange() { saved += 1; },
+    hit: (event) => event.clientY > 50 ? { uv: { x: event.clientX / 400, y: event.clientY / 400 } } : null,
+    getTextureStrokeScale: () => 1,
+    drawTexture() {},
+    strokes,
+    pointCount: 1,
+    activeStroke: null,
+    brushColor: "#000000",
+    brushSize: 8,
+    renderer: { domElement: {
+      style: {},
+      setPointerCapture(id) { captured.add(id); },
+      hasPointerCapture(id) { return captured.has(id); },
+      releasePointerCapture(id) { captured.delete(id); },
+    } },
+  });
+  const touch = (pointerId, clientX, clientY) => ({
+    pointerId, clientX, clientY, pointerType: "touch", preventDefault() {},
+  });
+
+  editor.startStroke(touch(1, 100, 100));
+  editor.updateStroke(touch(1, 110, 100));
+  assert.ok(editor.activeStroke);
+  editor.startStroke(touch(2, 210, 100));
+  assert.equal(editor.activeStroke, null);
+  assert.equal(editor.pointCount, 1);
+  editor.updateStroke(touch(2, 310, 100));
+  assert.equal(editor.zoom, 2);
+  assert.equal(editor.panX, 0.125);
+  assert.equal(editor.camera.view.x, -50);
+  editor.finishStroke(touch(2, 310, 100));
+  editor.updateStroke(touch(1, 120, 100));
+  editor.finishStroke(touch(1, 120, 100));
+  assert.equal(editor.strokes.length, 1);
+  assert.equal(saved, 0);
+  assert.equal(editor.touchPointers.size, 0);
+  assert.equal(captured.size, 0);
+
+  editor.startStroke(touch(3, 100, 100));
+  editor.finishStroke(touch(3, 100, 100));
+  assert.equal(editor.strokes.length, 2);
+  assert.equal(saved, 1);
+
+  editor.setZoom(0.1);
+  assert.equal(editor.zoom, 0.75);
+  editor.resetView();
+  assert.equal(editor.zoom, 1);
+  assert.equal(editor.panX, 0);
+  assert.equal(editor.camera.view, null);
+});
+
+test("pinching also works when the first touch starts outside the stone", () => {
+  const editor = Object.create(StoneModelEditor.prototype);
+  const captured = new Set();
+  Object.assign(editor, {
+    locked: true, currentModel: {}, pointerGesture: null, pinchGesture: null,
+    touchPointers: new Map(), panX: 0, panY: 0, zoom: 1,
+    viewport: { clientWidth: 400, clientHeight: 400 },
+    camera: { updateProjectionMatrix() {}, setViewOffset() {} },
     onZoomChange() {},
     hit: (event) => event.clientY > 50 ? { uv: {} } : null,
     renderer: { domElement: {
@@ -59,42 +128,42 @@ test("only two touches starting on blank space start a pinch", () => {
   const touch = (pointerId, clientX, clientY) => ({
     pointerId, clientX, clientY, pointerType: "touch", preventDefault() {},
   });
-
-  editor.startStroke(touch(1, 0, 0));
-  editor.startStroke(touch(2, 100, 0));
-  editor.updateStroke(touch(2, 200, 0));
+  editor.startStroke(touch(1, 100, 0));
+  editor.startStroke(touch(2, 100, 100));
+  editor.updateStroke(touch(2, 100, 200));
   assert.equal(editor.zoom, 2);
-  editor.finishStroke(touch(1, 0, 0));
-  assert.equal(editor.blankPointers.size, 0);
+  editor.finishStroke(touch(1, 100, 0), true);
+  editor.finishStroke(touch(2, 100, 200));
   assert.equal(captured.size, 0);
-
-  editor.startStroke(touch(3, 0, 0));
-  editor.startStroke(touch(4, 0, 100));
-  assert.equal(editor.pinchGesture, null);
-  assert.equal(editor.pointerGesture.pointerId, 4);
-  assert.equal(editor.blankPointers.size, 0);
 });
 
 test("preview capture temporarily resets zoom and restores the editing view", () => {
   const editor = Object.create(StoneModelEditor.prototype);
   let capturedZoom;
+  let capturedPan;
   Object.assign(editor, {
     currentModel: {},
     scene: {},
-    camera: { aspect: 1, zoom: 3, updateProjectionMatrix() {} },
+    camera: {
+      aspect: 1, zoom: 3, view: { enabled: true, x: -40 },
+      updateProjectionMatrix() {},
+      clearViewOffset() { this.view = { enabled: false }; },
+    },
     renderer: {
       getSize: (target) => target.set(400, 400),
       getPixelRatio: () => 2,
       setPixelRatio() {},
       setSize() {},
-      render(scene, camera) { capturedZoom = camera.zoom; },
+      render(scene, camera) { capturedZoom = camera.zoom; capturedPan = camera.view.enabled; },
       domElement: { toDataURL: () => "preview" },
     },
-    resize() {},
+    resize() { this.camera.view = { enabled: true, x: -40 }; },
   });
 
   assert.equal(editor.capturePreview(), "preview");
   assert.equal(capturedZoom, 1);
+  assert.equal(capturedPan, false);
   assert.equal(editor.camera.zoom, 3);
   assert.equal(editor.camera.aspect, 1);
+  assert.equal(editor.camera.view.x, -40);
 });

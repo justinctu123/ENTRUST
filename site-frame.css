@@ -1,3 +1,9 @@
+@import "@fontsource-variable/noto-serif-tc";
+
+:where(h1, #next-title, .flow-heading h2, .well-page h2, .completion-page h2) {
+  font-family: "Noto Serif TC Variable", "Songti TC", "PMingLiU", serif;
+}
+
 .page-header,
 .page-footer {
   position: relative;

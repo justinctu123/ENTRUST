@@ -54,7 +54,7 @@ Configure `TURNSTILE_SECRET_KEY` before deploying `submit-comment`. The browser 
 
 The site uses Vite to load the public `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_TURNSTILE_SITE_KEY` from the ignored `.env.local` file. Never add a service-role or other secret key to a `VITE_` variable. Install dependencies with `npm install`, then run `npm run dev`; the configured origin is `http://127.0.0.1:5500`.
 
-The site self-hosts Noto Sans TC through `@fontsource-variable/noto-sans-tc` for consistent Chinese typography. Its SIL Open Font License is included with the font package.
+The site self-hosts Noto Sans TC for body text and Noto Serif TC for main headings through `@fontsource-variable/noto-sans-tc` and `@fontsource-variable/noto-serif-tc`. Their SIL Open Font Licenses are included with the font packages.
 
 The deposit flow links to `/about.html` for the work's concept and returns visitors to their previous step.
 
