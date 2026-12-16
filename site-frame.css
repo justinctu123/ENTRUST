@@ -19,6 +19,23 @@
   border-bottom: 1px solid rgb(38 54 56 / 10%);
 }
 
+/* The wordmark artwork is used as a mask, so it takes each page's text color. */
+.brand-logo {
+  display: block;
+  flex: none;
+  height: 46px;
+  aspect-ratio: 1618 / 986;
+  background: currentColor;
+  -webkit-mask: url("/pondus-wordmark.svg") center / contain no-repeat;
+  mask: url("/pondus-wordmark.svg") center / contain no-repeat;
+}
+
+@media (forced-colors: active) {
+  .brand-logo {
+    background: LinkText;
+  }
+}
+
 .page-footer {
   min-height: 60px;
   border-top: 1px solid rgb(38 54 56 / 10%);
@@ -40,6 +57,10 @@
 
   .page-header {
     min-height: 72px;
+  }
+
+  .brand-logo {
+    height: 38px;
   }
 
   .page-footer {

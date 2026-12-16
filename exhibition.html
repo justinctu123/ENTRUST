@@ -14,7 +14,7 @@
   <body class="exhibition-body">
     <main class="exhibition-shell">
       <header class="exhibition-masthead page-header">
-        <a class="wordmark" href="/index.html" aria-label="回到 pondus 首頁">pondus</a>
+        <a class="wordmark" href="/index.html" aria-label="回到 pondus 首頁"><span class="brand-logo" aria-hidden="true"></span></a>
         <p>每一份心意，都在水面停留。</p>
         <nav class="exhibition-header-links" aria-label="頁面導覽">
           <button class="exhibition-page-link exhibition-shuffle" id="shuffle-stones" type="button">重新隨機展示</button>
@@ -22,6 +22,7 @@
         </nav>
       </header>
 
+      <canvas class="water-surface-canvas" id="water-surface-canvas" aria-hidden="true"></canvas>
       <canvas class="water-effects-canvas" id="water-effects-canvas" aria-hidden="true"></canvas>
       <section class="exhibition-field" id="stone-field" aria-label="漂浮在水面上的寄託"></section>
 

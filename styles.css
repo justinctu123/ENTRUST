@@ -90,6 +90,8 @@ a:focus-visible {
 
 .water {
   z-index: -1;
+  /* Its moving layers must not be the scroll anchor, or each reload scrolls the page further. */
+  overflow-anchor: none;
   overflow: hidden;
   opacity: 0.62;
 }
@@ -127,9 +129,6 @@ a:focus-visible {
   display: flex;
   align-items: center;
   text-decoration: none;
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: 0.13em;
 }
 
 .eyebrow,
@@ -173,6 +172,8 @@ a:focus-visible {
 .scene {
   position: relative;
   display: none;
+  /* Scene ids match the URL hash; keep the browser's anchor jump from hiding the header. */
+  scroll-margin-top: 200px;
   flex: 1;
   min-height: 610px;
 }
@@ -212,6 +213,16 @@ a:focus-visible {
 
 .home-note p + p {
   margin-top: 0.6em;
+}
+
+@media (min-width: 761px) {
+  .home-note {
+    width: max-content;
+  }
+
+  .home-note p {
+    white-space: nowrap;
+  }
 }
 
 .eyebrow {
@@ -352,6 +363,7 @@ h1 {
 
 .stone-wrap.has-3d .stone {
   opacity: 0;
+  animation: none;
 }
 
 .showcase-stone-drag-target {
@@ -716,6 +728,11 @@ h2 {
   width: min(620px, 100%);
 }
 
+#confirm .flow-actions--center,
+#well .flow-actions--center {
+  justify-content: space-between;
+}
+
 .text-button {
   padding: 12px 0;
   border: 0;
@@ -1019,16 +1036,34 @@ h2 {
   margin: 38px 0 12px;
   overflow: hidden;
   border-radius: clamp(24px, 4vw, 36px);
-  background: var(--water-blue);
+  /* Same water as the exhibition page. */
+  background:
+    radial-gradient(ellipse 52% 43% at 45% 45%, rgb(255 255 255 / 38%), rgb(255 255 255 / 12%) 48%, transparent 100%),
+    linear-gradient(155deg, #4a8eb8, #356f9a);
 }
 
+/* Larger than the pool, so the pattern keeps a comfortable scale and its edges stay hidden. */
 .well__water {
   position: absolute;
+  inset: -20%;
+  background: url("/water-caustics-landscape.webp") center / cover no-repeat;
+}
+
+.well__water.has-live-water {
+  background: none;
+}
+
+.well__water canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.well__water::after {
+  position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse at 50% 46%, rgb(239 246 234 / 25%), transparent 49%),
-    repeating-radial-gradient(ellipse at 50% 52%, transparent 0 35px, rgb(231 243 235 / 16%) 36px 37px, transparent 39px 57px);
-  mask-image: radial-gradient(ellipse, #000 25%, transparent 70%);
+  background: url("/paper-grain.svg") 0 0 / 288px 288px repeat;
+  content: "";
 }
 
 .well__stone {
@@ -1068,7 +1103,7 @@ h2 {
   transition: opacity 400ms ease;
 }
 
-.well.is-casting + .begin-button {
+.well.is-casting + .flow-actions button {
   opacity: 0.45;
   pointer-events: none;
 }
@@ -1455,7 +1490,7 @@ a:focus-visible {
   transform: none;
 }
 
-.begin-button:not(.begin-button--back)::after {
+.begin-button:not(.begin-button--back):not([data-action="return-home"])::after {
   display: grid;
   width: 23px;
   height: 23px;
@@ -1991,7 +2026,8 @@ body:not(.admin-body) #next-title {
 
 .flow-actions .flow-arrow,
 #select .flow-actions .flow-arrow,
-#home .flow-arrow {
+#home .flow-arrow,
+#well .flow-arrow {
   display: inline-flex;
   width: 52px;
   min-width: 52px;
@@ -2006,7 +2042,8 @@ body:not(.admin-body) #next-title {
 }
 
 .flow-actions .begin-button.flow-arrow::after,
-#home .begin-button.flow-arrow::after {
+#home .begin-button.flow-arrow::after,
+#well .begin-button.flow-arrow::after {
   content: none;
 }
 
@@ -2027,27 +2064,30 @@ body:not(.admin-body) #next-title {
   .drawing-tools-toggle {
     position: fixed;
     z-index: 21;
-    bottom: env(safe-area-inset-bottom, 0px);
-    left: 50%;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    left: max(12px, env(safe-area-inset-left, 0px));
     display: inline-flex;
-    width: 64px;
-    min-height: 48px;
+    width: 104px;
+    min-height: 44px;
     align-items: center;
     justify-content: center;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--ink);
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid rgb(255 255 255 / 20%);
+    border-radius: 999px;
+    background: #142931;
+    color: #fff;
     cursor: pointer;
-    font: 26px/1 sans-serif;
-    transform: translateX(-50%);
+    font-size: 12px;
+    line-height: 1;
   }
 
-  .drawing-tools-toggle span {
+  .drawing-tools-toggle__icon {
+    font: 20px/1 sans-serif;
     transform: rotate(-90deg);
   }
 
-  .drawing-tools-toggle[aria-expanded="true"] span {
+  .drawing-tools-toggle[aria-expanded="true"] .drawing-tools-toggle__icon {
     transform: rotate(90deg);
   }
 
@@ -2055,7 +2095,7 @@ body:not(.admin-body) #next-title {
     position: fixed;
     z-index: 20;
     right: 16px;
-    bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
     left: 16px;
     max-height: min(65svh, 440px);
     overflow-y: auto;
@@ -2071,15 +2111,4 @@ body:not(.admin-body) #next-title {
 @keyframes drawing-page-appear {
   from { opacity: 0; }
   to { opacity: 1; }
-}
-
-@media (max-width: 462px) {
-  body:has(#nl-badge-frame) .drawing-tools-toggle {
-    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
-  }
-
-  body:has(#nl-badge-frame) #draw .drawing-tools {
-    bottom: calc(124px + env(safe-area-inset-bottom, 0px));
-    max-height: min(50svh, 380px);
-  }
 }

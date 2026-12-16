@@ -1,6 +1,7 @@
 import { loadExhibitionStones, getStonePreviewUrl } from "./exhibition/data.js";
 import { createStoneField } from "./exhibition/field.js";
 import { createWaterEffects } from "./exhibition/effects.js";
+import { createWaterSurface } from "./exhibition/water-surface.js";
 import { createMotionController } from "./exhibition/motion.js";
 import { bindStoneInteractions } from "./exhibition/interaction.js";
 import { collisionShapeFromImage } from "./exhibition/collision-shape.js";
@@ -106,6 +107,18 @@ async function startExhibition() {
       warnings.add("水波效果目前無法啟用，石頭仍可展示。");
     }
 
+    let surface = null;
+    try {
+      surface = createWaterSurface(
+        document.getElementById("water-surface-canvas"),
+        document.querySelector(".exhibition-shell"),
+      );
+      if (surface) motion.subscribe((states, now, delta) => surface.update(delta));
+    } catch (error) {
+      // The static water pattern stays visible, so visitors need no warning.
+      console.error("Could not animate the exhibition water surface.", error);
+    }
+
     const interactions = bindStoneInteractions({
       field, dialog, items: fieldView.items, loadPreview: getStonePreviewUrl, motion, effects,
     });
@@ -170,6 +183,7 @@ async function startExhibition() {
       fillVacancies();
       motion.resize();
       effects?.resize();
+      surface?.resize();
     }
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(field);

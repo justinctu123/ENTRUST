@@ -167,3 +167,46 @@ test("preview capture temporarily resets zoom and restores the editing view", ()
   assert.equal(editor.camera.aspect, 1);
   assert.equal(editor.camera.view.x, -40);
 });
+
+test("the model renders only on request and stops once rotation settles", (t) => {
+  const frames = new Map();
+  let nextId = 0;
+  const originals = [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame];
+  globalThis.requestAnimationFrame = (callback) => {
+    frames.set(++nextId, callback);
+    return nextId;
+  };
+  globalThis.cancelAnimationFrame = (id) => frames.delete(id);
+  t.after(() => {
+    [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = originals;
+  });
+  const runFrame = () => {
+    const callbacks = [...frames.values()];
+    frames.clear();
+    for (const callback of callbacks) callback();
+  };
+
+  const editor = Object.create(StoneModelEditor.prototype);
+  let renders = 0;
+  let dampingFrames = 2;
+  Object.assign(editor, {
+    active: true,
+    animationFrame: 0,
+    // OrbitControls emits "change" while damping is still moving the camera.
+    controls: { update() { if (dampingFrames-- > 0) editor.requestRender(); } },
+    renderer: { render() { renders += 1; } },
+  });
+
+  editor.requestRender();
+  editor.requestRender();
+  assert.equal(frames.size, 1);
+  for (let index = 0; index < 10; index += 1) runFrame();
+  assert.equal(renders, 3);
+  assert.equal(frames.size, 0);
+
+  editor.requestRender();
+  editor.setActive(false);
+  assert.equal(frames.size, 0);
+  editor.requestRender();
+  assert.equal(frames.size, 0);
+});

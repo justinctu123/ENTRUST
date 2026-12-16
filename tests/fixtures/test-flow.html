@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <title>pondus 測試頁</title>
+    <!-- Local shortcut: fills in a sample deposit, then opens one step. ?step=well|complete|detail -->
+    <script type="module">
+      import { seedTestDeposit } from "./test-stones.js";
+
+      const step = new URLSearchParams(window.location.search).get("step");
+      const stoneId = await seedTestDeposit({ finished: step !== "well" });
+      window.location.replace(step === "detail"
+        ? `/gallery.html?test-stones&stone=${stoneId}`
+        : `/index.html?test-stones#${step === "well" ? "well" : "complete"}`);
+    </script>
+  </head>
+  <body></body>
+</html>

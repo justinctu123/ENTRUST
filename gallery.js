@@ -1,6 +1,14 @@
 import { supabase } from "./supabaseClient.js";
 import { countCharacters, findBlockedTerm } from "./supabase/functions/_shared/comment-rules.ts";
 
+// Development only: /gallery.html?test-stones shows local sample stones and comments instead of
+// real ones. Vite removes this branch, including the samples, from production builds.
+const pageParams = new URLSearchParams(window.location.search);
+const testStones = import.meta.env.DEV && (
+  pageParams.has("test-stones") || pageParams.get("stone")?.startsWith("00000000-0000-4000-8000-")
+)
+  ? import("./tests/fixtures/test-stones.js")
+  : null;
 const PAGE_SIZE = 24;
 const STONE_COLUMNS = "id, shape_key, material_key, title, public_text, tags, completed_at";
 const SHAPE_LABELS = { smooth: "圓潤", angular: "稜角", flat: "扁平" };
@@ -50,7 +58,8 @@ let captchaLoadPromise = null;
 let pendingCommentBody = "";
 let discardPendingComment = false;
 let commentSubmissionInProgress = false;
-const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() || "";
+// Without a key the comment form stays disabled, so samples can never be sent to the service.
+const turnstileSiteKey = testStones ? "" : import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() || "";
 
 function textElement(tag, className, text) {
   const element = document.createElement(tag);
@@ -99,6 +108,7 @@ function getCachedUrl(stoneId) {
 }
 
 async function getPreviewUrl(stoneId) {
+  if (testStones) return (await testStones).previewUrl(stoneId);
   const cachedUrl = getCachedUrl(stoneId);
   if (cachedUrl) return cachedUrl;
 
@@ -200,12 +210,14 @@ function renderGallery() {
 async function loadGallery() {
   status.textContent = "正在讀取收藏館……";
   try {
-    const stoneResult = await supabase
-      .from("stones")
-      .select(STONE_COLUMNS)
-      .eq("gallery_visibility", "public")
-      .order("completed_at", { ascending: false })
-      .limit(200);
+    const stoneResult = testStones
+      ? { data: [...(await testStones).stones].reverse() }
+      : await supabase
+        .from("stones")
+        .select(STONE_COLUMNS)
+        .eq("gallery_visibility", "public")
+        .order("completed_at", { ascending: false })
+        .limit(200);
 
     if (stoneResult.error) throw stoneResult.error;
     stones = stoneResult.data || [];
@@ -231,12 +243,14 @@ async function openLinkedStone() {
   const galleryStatus = status.textContent;
   status.textContent = "正在尋找這顆石頭……";
   try {
-    const { data, error } = await supabase
-      .from("stones")
-      .select(STONE_COLUMNS)
-      .eq("gallery_visibility", "public")
-      .eq("id", stoneId)
-      .maybeSingle();
+    const { data, error } = testStones
+      ? { data: stones.find((stone) => stone.id === stoneId) }
+      : await supabase
+        .from("stones")
+        .select(STONE_COLUMNS)
+        .eq("gallery_visibility", "public")
+        .eq("id", stoneId)
+        .maybeSingle();
     if (error) throw error;
     if (currentStoneId) {
       status.textContent = galleryStatus;
@@ -262,13 +276,15 @@ async function loadComments(stoneId) {
   let data;
   let error;
   try {
-    ({ data, error } = await supabase
-      .from("comments")
-      .select("author_name, body, created_at")
-      .eq("stone_id", stoneId)
-      .eq("moderation_status", "approved")
-      .order("created_at", { ascending: true })
-      .limit(100));
+    ({ data, error } = testStones
+      ? { data: (await testStones).commentsFor(stoneId) }
+      : await supabase
+        .from("comments")
+        .select("author_name, body, created_at")
+        .eq("stone_id", stoneId)
+        .eq("moderation_status", "approved")
+        .order("created_at", { ascending: true })
+        .limit(100));
   } catch (requestError) {
     console.error("Could not request approved stone comments.", requestError);
     commentsStatus.textContent = "留言目前無法載入。";
@@ -599,10 +615,6 @@ commentBodyInput.addEventListener("input", () => {
 commentNameInput.addEventListener("input", updateCommentNameInput);
 
 filters.addEventListener("input", () => {
-  currentPage = 0;
-  renderGallery();
-});
-filters.addEventListener("change", () => {
   currentPage = 0;
   renderGallery();
 });

@@ -1,8 +1,14 @@
 import { completeDeposit } from "./deposit.js";
+import { createWaterLoop } from "./exhibition/water-surface.js";
 import { supabase } from "./supabaseClient.js";
 import { isStoneShape } from "./supabase/functions/_shared/stone-shapes.ts";
 
-const STORAGE_KEY = "entrust.deposit.v1";
+// Development only: /index.html?test-stones runs the whole flow with a pretend save, so nothing is
+// sent to the server. Vite removes this branch, including the samples, from production builds.
+const testStones = import.meta.env.DEV && new URLSearchParams(window.location.search).has("test-stones")
+  ? import("./tests/fixtures/test-stones.js")
+  : null;
+const STORAGE_KEY = testStones ? "entrust.test.deposit.v1" : "entrust.deposit.v1";
 const SHAPES = ["smooth", "angular", "flat"];
 const MATERIALS = ["river", "sand", "slate"];
 const COLORS = ["#27383a", "#f5f0e5", "#779b9a", "#a57762", "#a7b59d", "#d2b5a6", "#b9a8b7", "#c9b884"];
@@ -22,7 +28,11 @@ const artworkPublicTextInput = document.getElementById("artwork-public-text");
 const confirmStoneTitle = document.getElementById("confirm-stone-title");
 const confirmStoneDescription = document.getElementById("confirm-stone-description");
 const well = document.querySelector(".well");
+const wellWaterCanvas = document.getElementById("well-water-canvas");
+// The pool shows the pattern smaller than the exhibition does, so it sways less.
+const wellWater = createWaterLoop(wellWaterCanvas, wellWaterCanvas.parentElement, { amplitude: 6 });
 const castButton = document.querySelector('[data-action="cast-stone"]');
+const backToConfirmButton = document.querySelector('[data-action="back-to-confirm"]');
 const homeStoneSlot = document.getElementById("home-stone-slot");
 const homeStoneWrap = document.querySelector("#home .stone-wrap");
 const nextStoneSlot = document.getElementById("next-stone-slot");
@@ -692,6 +702,8 @@ function renderScene(id, { replace = false, focus = true } = {}) {
     modelEditor.setLocked(id === "draw");
   }
   modelEditor?.setActive(id === "select" || id === "draw");
+  if (id === "well") wellWater.start();
+  else wellWater.stop();
   if (coverEditor && (id === "home" || id === "next")) {
     const targetSlot = id === "next" ? nextStoneSlot : homeStoneSlot;
     if (coverEditor.viewport.parentElement !== targetSlot) coverEditor.mount(targetSlot);
@@ -753,8 +765,8 @@ function resetFlow() {
   castTimer = null;
   state = freshState();
   clearSavedState();
-  well.classList.remove("is-casting");
   castButton.disabled = false;
+  backToConfirmButton.disabled = false;
   updateStoneAppearance();
   artworkForm.reset();
   confirmStoneTitle.textContent = "";
@@ -793,6 +805,7 @@ async function startDepositFlow() {
 function setDrawingToolsExpanded(expanded) {
   drawingToolsToggle.setAttribute("aria-expanded", String(expanded));
   drawingToolsToggle.setAttribute("aria-label", expanded ? "收合繪畫工具" : "展開繪畫工具");
+  drawingToolsToggle.querySelector(".drawing-tools-toggle__label").textContent = expanded ? "收合工具" : "繪畫工具";
 }
 
 drawingToolsToggle.addEventListener("click", () => {
@@ -909,16 +922,21 @@ document.addEventListener("click", (event) => {
       persistState();
       navigate("well");
       break;
+    case "back-to-confirm":
+      if (!isSubmittingDeposit) navigate("confirm");
+      break;
     case "cast-stone":
       if (castTimer || isSubmittingDeposit || state.finished) return;
       isSubmittingDeposit = true;
       well.classList.add("is-casting");
       castButton.disabled = true;
+      backToConfirmButton.disabled = true;
       showStorageNotice("石頭落入水中，正在保存寄託……");
       castTimer = window.setTimeout(async () => {
         castTimer = null;
         try {
-          const stone = await completeDeposit({
+          const saveDeposit = testStones ? (await testStones).completeTestDeposit : completeDeposit;
+          const stone = await saveDeposit({
             shape: state.shape,
             material: state.material,
             modelId: state.modelId,
@@ -949,6 +967,8 @@ document.addEventListener("click", (event) => {
             : "寄託尚未確認成功，請檢查網路後再試。你的選擇與繪圖仍保留在此分頁。");
         } finally {
           isSubmittingDeposit = false;
+          well.classList.remove("is-casting");
+          backToConfirmButton.disabled = false;
         }
       }, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 120 : 3900);
       break;

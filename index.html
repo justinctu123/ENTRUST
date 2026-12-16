@@ -19,7 +19,7 @@
       </div>
 
       <header class="masthead page-header">
-        <a class="wordmark" href="#home" aria-label="pondus 首頁">pondus</a>
+        <a class="wordmark" href="#home" aria-label="pondus 首頁"><span class="brand-logo" aria-hidden="true"></span></a>
         <a class="about-nav" id="about-link" href="/about.html#home">關於作品</a>
         <a class="gallery-nav" href="/gallery.html">石頭收藏館 <span aria-hidden="true">↗</span></a>
       </header>
@@ -142,7 +142,10 @@
             <button type="button" data-action="zoom-in" aria-label="放大石頭">＋</button>
             <button type="button" data-action="zoom-reset">重設</button>
           </div>
-          <button class="drawing-tools-toggle" id="drawing-tools-toggle" type="button" aria-label="展開繪畫工具" aria-expanded="false" aria-controls="drawing-tools"><span aria-hidden="true">&gt;</span></button>
+          <button class="drawing-tools-toggle" id="drawing-tools-toggle" type="button" aria-label="展開繪畫工具" aria-expanded="false" aria-controls="drawing-tools">
+            <span class="drawing-tools-toggle__icon" aria-hidden="true">&gt;</span>
+            <span class="drawing-tools-toggle__label">繪畫工具</span>
+          </button>
           <div class="drawing-tools" id="drawing-tools">
             <fieldset class="tool-group">
               <legend>工具</legend>
@@ -244,14 +247,17 @@
           <p class="well-copy">準備好了，就讓石頭落入湖中。</p>
           <p class="well-copy">寄託完成後，石頭會公開顯示於收藏館。</p>
           <div class="well" aria-hidden="true">
-            <div class="well__water"></div>
+            <div class="well__water"><canvas id="well-water-canvas"></canvas></div>
             <div class="well__stone drawing-stone" data-shape="smooth" data-material="river">
               <canvas id="well-canvas"></canvas>
             </div>
           </div>
-          <button class="begin-button" type="button" data-action="cast-stone">
-            <span>投入水中</span>
-          </button>
+          <nav class="flow-actions flow-actions--center" aria-label="投入水中流程">
+            <button class="text-button flow-arrow" type="button" data-action="back-to-confirm" aria-label="返回確認"><span aria-hidden="true">←</span></button>
+            <button class="begin-button flow-arrow" type="button" data-action="cast-stone" aria-label="投入水中">
+              <span aria-hidden="true">→</span>
+            </button>
+          </nav>
           <p class="well-note">深呼吸，這份心意已被好好接住。</p>
         </div>
       </section>

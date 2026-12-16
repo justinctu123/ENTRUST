@@ -15,8 +15,30 @@
 }
 
 .exhibition-shell::before {
-  inset: -5%;
-  animation: exhibition-water-sway 24s ease-in-out infinite alternate;
+  --water-pattern: url("/water-caustics-landscape.webp");
+  /* Overscan hides the pattern's edges while it sways. */
+  inset: -2%;
+  /* Grain on top, then calm bands behind the header and hint text, then the water pattern. */
+  background:
+    url("/paper-grain.svg") 0 0 / 288px 288px repeat,
+    linear-gradient(to bottom, rgb(70 136 178 / 88%) 10%, transparent 27%),
+    linear-gradient(to top, rgb(54 113 156 / 85%) 9%, transparent 23%),
+    var(--water-pattern) center / cover no-repeat;
+}
+
+/* The live canvas below replaces the static pattern once it has drawn a frame. */
+.exhibition-shell.has-live-water::before {
+  --water-pattern: linear-gradient(transparent, transparent);
+}
+
+.water-surface-canvas {
+  position: absolute;
+  z-index: -2;
+  top: -2%;
+  left: -2%;
+  width: 104%;
+  height: 104%;
+  pointer-events: none;
 }
 
 .exhibition-masthead {
@@ -28,7 +50,7 @@
 }
 
 .exhibition-masthead .wordmark {
-  color: #f0fbff;
+  color: #fff;
   white-space: nowrap;
 }
 
@@ -255,9 +277,10 @@
   to { opacity: 1; transform: scale(1); }
 }
 
-@keyframes exhibition-water-sway {
-  from { transform: translateX(-1%); }
-  to { transform: translateX(1%); }
+@media (orientation: portrait) {
+  .exhibition-shell::before {
+    --water-pattern: url("/water-caustics-portrait.webp");
+  }
 }
 
 @media (max-width: 760px) {
@@ -286,7 +309,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .exhibition-shell::before,
   .exhibition-stone--arriving .exhibition-stone__surface {
     animation: none;
   }

@@ -31,6 +31,7 @@ export class StoneModelEditor {
     this.locked = false;
     this.pointerGesture = null;
     this.active = false;
+    this.animationFrame = 0;
     this.currentModel = null;
     this.currentModelId = null;
     this.loadGeneration = 0;
@@ -59,6 +60,7 @@ export class StoneModelEditor {
     this.controls.minDistance = 2.4;
     this.controls.maxDistance = 8;
     this.controls.target.set(0, 0, 0);
+    this.controls.addEventListener("change", () => this.requestRender());
 
     this.scene.add(new THREE.HemisphereLight("#ffffff", "#7c887f", 2.1));
     const keyLight = new THREE.DirectionalLight("#fff5df", 3.2);
@@ -99,7 +101,7 @@ export class StoneModelEditor {
     this.renderer.domElement.addEventListener("pointerup", (event) => this.finishStroke(event));
     this.renderer.domElement.addEventListener("pointercancel", (event) => this.finishStroke(event, true));
 
-    this.animate();
+    this.renderer.domElement.addEventListener("webglcontextrestored", () => this.requestRender());
     this.mount(slot);
   }
 
@@ -178,6 +180,7 @@ export class StoneModelEditor {
     this.zoom = THREE.MathUtils.clamp(zoom, 0.75, 3);
     this.camera.zoom = this.zoom;
     this.camera.updateProjectionMatrix();
+    this.requestRender();
     this.onZoomChange(this.zoom);
   }
 
@@ -196,6 +199,7 @@ export class StoneModelEditor {
     } else if (this.camera.view?.enabled) {
       this.camera.clearViewOffset();
     }
+    this.requestRender();
   }
 
   resetView() {
@@ -220,8 +224,8 @@ export class StoneModelEditor {
     if (active) {
       this.resize();
       this.renderer.render(this.scene, this.camera);
-      if (!this.animationFrame) this.animate();
-    } else if (!active && this.animationFrame) {
+      this.requestRender();
+    } else if (this.animationFrame) {
       cancelAnimationFrame(this.animationFrame);
       this.animationFrame = 0;
     }
@@ -310,13 +314,18 @@ export class StoneModelEditor {
     this.camera.aspect = width / height;
     this.applyPan();
     this.camera.updateProjectionMatrix();
+    this.requestRender();
   }
 
-  animate() {
-    if (!this.active) return;
-    this.animationFrame = requestAnimationFrame(() => this.animate());
-    this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+  // Renders one frame only when something changed. While rotation damping settles,
+  // controls.update() emits "change", which requests the next frame.
+  requestRender() {
+    if (!this.active || this.animationFrame) return;
+    this.animationFrame = requestAnimationFrame(() => {
+      this.animationFrame = 0;
+      this.controls.update();
+      this.renderer.render(this.scene, this.camera);
+    });
   }
 
   getScreenBounds() {
@@ -587,6 +596,7 @@ export class StoneModelEditor {
     this.textureContext.fillRect(0, 0, this.textureCanvas.width, this.textureCanvas.height);
     this.textureContext.drawImage(this.drawingCanvas, 0, 0);
     this.texture.needsUpdate = true;
+    this.requestRender();
   }
 
   undo() {
@@ -607,7 +617,7 @@ export class StoneModelEditor {
 
   destroy() {
     this.cancelPointerGesture();
-    cancelAnimationFrame(this.animationFrame);
+    this.setActive(false);
     this.resizeObserver.disconnect();
     this.controls.dispose();
     if (this.currentModel) this.disposeModel(this.currentModel, false);

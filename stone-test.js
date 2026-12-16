@@ -49,6 +49,19 @@ controls.minDistance = 2.7;
 controls.maxDistance = 8;
 controls.target.set(0, 0, 0);
 
+let renderFrame = 0;
+// Renders one frame only when something changed; damping keeps requesting frames until it settles.
+function requestRender() {
+  if (renderFrame) return;
+  renderFrame = requestAnimationFrame(() => {
+    renderFrame = 0;
+    controls.update();
+    renderer.render(scene, camera);
+  });
+}
+controls.addEventListener("change", requestRender);
+renderer.domElement.addEventListener("webglcontextrestored", requestRender);
+
 scene.add(new THREE.HemisphereLight("#ffffff", "#7c887f", 2.1));
 
 const keyLight = new THREE.DirectionalLight("#fff5df", 3.2);
@@ -113,6 +126,7 @@ function drawTexture() {
   }
 
   stoneTexture.needsUpdate = true;
+  requestRender();
 }
 
 async function loadModel(key) {
@@ -148,6 +162,7 @@ async function loadModel(key) {
     }
     currentModel = model;
     scene.add(currentModel);
+    requestRender();
     modelCaption.textContent = MODEL_OPTIONS[key].label;
     document.querySelectorAll("[data-model]").forEach((button) => {
       button.setAttribute("aria-pressed", String(button.dataset.model === key));
@@ -169,18 +184,12 @@ function resizeRenderer() {
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
+  requestRender();
 }
 
 const resizeObserver = new ResizeObserver(resizeRenderer);
 resizeObserver.observe(stage);
 resizeRenderer();
-
-function animate() {
-  requestAnimationFrame(animate);
-  controls.update();
-  renderer.render(scene, camera);
-}
-animate();
 
 function getIntersection(event) {
   if (!currentModel) return null;
